@@ -1,0 +1,27 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|clear",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"/Users/harshkasana/PROJECTS/Me/builder-ops/bin/bo\" hint --session",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"/Users/harshkasana/PROJECTS/Me/builder-ops/bin/bo\" hint --prompt",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}
