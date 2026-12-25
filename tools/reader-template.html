@@ -1498,7 +1498,9 @@ function withTransition(h,fn){
   const root=document.documentElement;root.dataset.vt=dir;
   try{
     const t=document.startViewTransition(fn);
-    t.finished.finally(()=>{if(root.dataset.vt===dir)delete root.dataset.vt;});
+    // a busy phone may skip the animation; the page has changed all the same
+    t.ready.catch(()=>{});
+    t.finished.catch(()=>{}).then(()=>{if(root.dataset.vt===dir)delete root.dataset.vt;});
   }catch(e){delete root.dataset.vt;fn();}
 }
 function chHash(id){

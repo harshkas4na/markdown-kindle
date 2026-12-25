@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 import { chromium, webkit } from "./podcast/node_modules/playwright-core/index.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const PORT = 8123, BASE = `http://127.0.0.1:${PORT}/`;
+const PORT = +process.env.PORT || 8123, BASE = `http://127.0.0.1:${PORT}/`;
 let failed = 0, passed = 0;
 // groups run at the same time; each one's lines are kept together
 const group = new AsyncLocalStorage(), log = t => group.getStore().push(t);
@@ -33,7 +33,7 @@ async function device(opts = {}) {
   if (!opts.locked) await ctx.addInitScript(() => localStorage.setItem("hkr.unlocked", "1"));
   await ctx.addInitScript(() => { window.confirm = window.alert = () => { throw new Error("dialog"); }; });
   const page = await ctx.newPage();
-  page.on("pageerror", e => { errors.push(e.message); });
+  page.on("pageerror", e => { errors.push(e.message + " | " + String(e.stack).split("\n").slice(1, 3).join(" ")); });
   await page.goto(BASE + (opts.hash || ""));
   await page.waitForFunction(() => typeof booted !== "undefined" && (booted || !document.getElementById("locked").classList.contains("hidden")));
   return page;
