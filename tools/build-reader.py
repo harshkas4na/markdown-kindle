@@ -156,6 +156,12 @@ async function handleShare(req) {
                        "X-File-Name": encodeURIComponent(f.name || ("shared-" + n))};
       await inbox.put("./shared/" + Date.now() + "-" + (n++), new Response(f, {headers}));
     }
+    // an article shared as text (a link alone has nothing to read in it)
+    const text = String(form.get("text") || "");
+    if (!n && text.length > 200) {
+      const name = String(form.get("title") || text.trim().split("\\n")[0]).slice(0, 70) + ".txt";
+      await inbox.put("./shared/" + Date.now(), new Response(text, {headers: {"X-File-Name": encodeURIComponent(name)}}));
+    }
   } catch (err) { /* fall through — the page shows an error if the inbox is empty */ }
   return Response.redirect("./?shared=1", 303);
 }

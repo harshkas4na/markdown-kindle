@@ -97,10 +97,11 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 #toast{position:fixed; left:50%; bottom:calc(84px + env(safe-area-inset-bottom)); transform:translateX(-50%);
   z-index:80; background:var(--fg); color:var(--bg); border-radius:14px; padding:11px 16px;
   font-size:13.5px; display:flex; align-items:center; gap:14px; box-shadow:0 10px 30px var(--shadow);
-  max-width:calc(100vw - 32px); animation:toastin .25s ease;}
+  width:max-content; max-width:calc(100vw - 32px); animation:toastin .25s ease;}
 #toast button{color:var(--accent); font-weight:600; font-size:13.5px; white-space:nowrap;}
 #toast .x{opacity:.6; font-weight:400;}
 body.reader-open #toast{bottom:calc(24px + env(safe-area-inset-bottom));}
+#reader.listening ~ #toast{bottom:calc(14px + var(--ttsbar-h,170px));}   /* never over the play button */
 @keyframes toastin{from{opacity:0; transform:translate(-50%,10px);} to{opacity:1; transform:translate(-50%,0);}}
 
 /* ---------- push / pop between library, book and reader ---------- */
@@ -405,6 +406,7 @@ html[data-theme="dark"] .hc-p,html[data-theme="black"] .hc-p{background:#b35f88;
 /* ---------- highlights & bookmarks lists ---------- */
 .hlcard{display:block; width:100%; text-align:left; background:var(--card); border:1px solid var(--card-line);
   border-radius:12px; padding:12px 14px; margin-bottom:8px;}
+#dailyHl{margin-bottom:22px; cursor:pointer;}
 .hlcard .q{font-size:14px; line-height:1.55; border-left:3px solid var(--accent); padding-left:10px;}
 .hlcard .note{font-size:13px; color:var(--muted); margin-top:6px; font-style:italic;}
 .hlcard .meta{display:flex; justify-content:space-between; align-items:center; margin-top:8px;
@@ -1249,9 +1251,11 @@ function soon(fn){
 }
 /* ================= settings & state ================= */
 const $=id=>document.getElementById(id);
+let booted=false;
 const store={
   get(k,d){try{const v=localStorage.getItem("hkr."+k);return v?JSON.parse(v):d;}catch(e){return d;}},
   set(k,v){
+    if(booted&&SYNC_KEYS.has(k))syncSoon();
     try{localStorage.setItem("hkr."+k,JSON.stringify(v));}
     catch(e){
       if(!store._full&&/quota|full/i.test(String(e.name||"")+e.message)){
@@ -1596,7 +1600,6 @@ async function attemptUnlock(){
   locked.classList.add("hidden");
   boot();
 }
-let booted=false;
 async function boot(){
   parseShare(curHash()); // sets `share`, which tryEnter needs
   if(!await tryEnter()){showLocked();return;}
@@ -1614,6 +1617,7 @@ async function boot(){
   route();
   registerServiceWorker();
   intakeSharedFiles();
+  syncRun();
 }
 /* ---- archive / remove books ----
    Archiving on this device just hides a book (ui.archived); it stays in the
@@ -1778,6 +1782,7 @@ function bookState(b){
   if(p>0)return "reading";
   return "unread";
 }
+let daily=null; // today's highlight on the home screen: {ch, i, hl, c}
 function renderHome(){
   // books removed from the repo through the reader stay hidden until the
   // rebuilt site no longer has them
@@ -1786,7 +1791,7 @@ function renderHome(){
   const nArch=all.filter(b=>isArchived(b.id)).length;
   const live=all.filter(b=>!isArchived(b.id));
   const nBooks=live.length;
-  const streak=readingStreak(),todayW=stats.days[todayKey()]||0;
+  const streak=readingStreak(),todayW=dayTotals("d")[todayKey()]||0;
   const counts={all:nBooks,reading:0,unread:0,finished:0,archived:nArch};
   live.forEach(b=>counts[bookState(b)]++);
   let filter=ui.filter||"all";
@@ -1822,6 +1827,13 @@ function renderHome(){
         <span class="cc-go">Resume</span></button>
         <button class="cc-listen" data-listen="${esc(c.id)}" title="Listen from here${studioFor(CHAPTERS.indexOf(c))?" — studio audiobook":""}" aria-label="Listen from here">🎧</button></div>`;}
   }
+  // one highlight a day, so what was worth marking is seen again
+  const pool=filter==="all"&&ui.dailyHidden!==todayKey()?Object.keys(highlights).flatMap(ch=>{const c=chapterById(ch);
+    return c&&!isGone(c.book)&&!isArchived(c.book)?highlights[ch].map((hl,i)=>({ch,i,hl,c})).filter(x=>x.hl.text.length>40):[];}):[];
+  daily=pool.length>=3?pool[parseInt(kHash(todayKey()).slice(0,8),16)%pool.length]:null;
+  if(daily)h+=`<div class="hlcard" id="dailyHl" role="button" tabindex="0"><div class="q${daily.hl.c?" c-"+daily.hl.c:""}">${esc(daily.hl.text.length>280?daily.hl.text.slice(0,280)+"…":daily.hl.text)}</div>
+    ${daily.hl.note?`<div class="note">✎ ${esc(daily.hl.note.slice(0,160))}</div>`:""}
+    <div class="meta"><span>From your highlights · ${esc(BOOKS[daily.c.book].title)}</span><span class="del x">Hide today</span></div></div>`;
   h+=`<div class="chips" role="tablist" aria-label="Filter library">`;
   [["all","All"],["reading","Reading"],["unread","Unread"],["finished","Finished"],["archived","Archived"]].forEach(([k,label])=>{
     if(k==="archived"&&!nArch)return;
@@ -1853,6 +1865,8 @@ function renderHome(){
     h+=`<div class="hint"><span>📥</span><span><b>Import from this phone:</b> Import a book → pick an <b>.epub</b> from Files. It is converted here and kept on this device only.</span><button id="hideImportTip" title="Dismiss">✕</button></div>`;
   h+=`<div class="tools-row">
     <button id="btnImportBook" title="Add an .epub / .md / .txt from this device — it is converted here, in the browser, and stored on this device only">📥 Import a book</button>
+    <button id="btnPaste" title="Paste an article, notes or a chapter — it becomes a book on this device">📋 Paste text</button>
+    <button id="btnSync" title="Keep your place, highlights, bookmarks, words and stats the same on every device">${syncLabel()}</button>
     ${vocab.length?`<button id="btnVocab" title="Words you looked up while reading">🔤 Vocabulary (${vocab.length})</button>`:""}
     <button id="btnExport" title="Download progress, highlights, bookmarks, vocabulary, Ask AI keys and imported books as JSON">⬇ Back up my data</button>
     <button id="btnRestore" title="Restore a previously downloaded backup">⬆ Restore backup</button>
@@ -1890,6 +1904,12 @@ function renderHome(){
     if(!IMPORT_OK){toast("This browser can't unzip files itself — update it (Safari 16.4+ / Chrome 103+) or import on another device.");return;}
     $("importFile").click();});
   $("btnHelp").addEventListener("click",toggleHelp);
+  $("btnPaste").addEventListener("click",pasteBook);
+  $("btnSync").addEventListener("click",syncSetup);
+  if($("dailyHl"))$("dailyHl").addEventListener("click",e=>{
+    if(e.target.closest(".x")){ui.dailyHidden=todayKey();store.set("ui",ui);$("dailyHl").remove();return;}
+    pendingHl={ch:daily.ch,i:daily.i};nav("#c/"+encodeURIComponent(daily.ch));
+  });
   const sb=$("searchBox");
   let sT;
   sb.addEventListener("input",()=>{clearTimeout(sT);sT=setTimeout(()=>renderSearch(sb.value),120);});
@@ -2143,6 +2163,7 @@ function importData(e){
         hint:`From ${esc((obj.exported||"").slice(0,10))}. It replaces your current progress, highlights, bookmarks and vocabulary${nLocal?` and adds ${nLocal} imported book${nLocal>1?"s":""}`:""}.`});
       if(!ok)return;
       if(obj.data.ui)delete obj.data.ui.ghToken; // older backups carried it
+      SY.base={};store.set("sync",SY);           // merge with the other devices; don't delete there what the backup lacks
       DATA_KEYS.forEach(k=>{if(obj.data[k]!=null)store.set(k,obj.data[k]);});
       S=Object.assign(S,obj.data.settings||{});
       reloadState();
@@ -2296,7 +2317,7 @@ function renderToc(b){
 /* ================= reading stats page ================= */
 function dayKeyOf(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
 function renderStatsPage(){
-  const days=stats.days,keys=Object.keys(days).sort();
+  const days=dayTotals("d"),secs=dayTotals("s"),keys=Object.keys(days).sort();
   const totalW=keys.reduce((a,k)=>a+days[k],0);
   const activeDays=keys.filter(k=>days[k]>0).length;
   const finished=Object.keys(stats.finished).length;
@@ -2316,7 +2337,7 @@ function renderStatsPage(){
   }
   const recent=keys.slice(-14).reverse().filter(k=>days[k]>0);
   const todayMin=Math.max(0,Math.round(
-    (stats.secs&&stats.secs[todayKey()]?stats.secs[todayKey()]/60:0)||(days[todayKey()]||0)/230));
+    (secs[todayKey()]?secs[todayKey()]/60:0)||(days[todayKey()]||0)/230));
   const goal=Math.max(1,Math.round(stats.goalMin||10));
   const gp=Math.min(1,todayMin/goal);
   const togo=Math.max(0,goal-todayMin);
@@ -2333,7 +2354,7 @@ function renderStatsPage(){
       <div class="st"><b>${streak}</b><span>day streak</span></div>
       <div class="st"><b>${best}</b><span>best streak</span></div>
       <div class="st"><b>${Math.round(totalW/230/60*10)/10}h</b><span>estimated from words</span></div>
-      <div class="st"><b>${Math.round((Object.values(stats.secs||{}).reduce((a,n)=>a+n,0))/3600*10)/10}h</b><span>time on the page</span></div>
+      <div class="st"><b>${Math.round((Object.values(secs).reduce((a,n)=>a+n,0))/3600*10)/10}h</b><span>time on the page</span></div>
       <div class="st"><b>${activeDays}</b><span>days read</span></div>
       <div class="st"><b>${finished}</b><span>books finished</span></div>
       <div class="st"><b>${activeDays?Math.round(totalW/activeDays/230):0}</b><span>min / active day</span></div>
@@ -3792,7 +3813,7 @@ function ttsOpen(autoplay,fromStart){
   $("ttsBar").classList.toggle("expanded",!!ui.ttsExpanded);
   // reserve room for the persistent TTS bar so it never covers the page
   // bottom, then repaginate/rescroll to the same reading position
-  reader.style.setProperty("--ttsbar-h",$("ttsBar").offsetHeight+"px");
+  document.documentElement.style.setProperty("--ttsbar-h",$("ttsBar").offsetHeight+"px");
   if(!reader.classList.contains("listening")){
     reader.classList.add("listening");
     reflowKeepingPct(()=>{});
@@ -4265,12 +4286,14 @@ function openMarkPop(markEl,x,y){
     if(r.danger){removeHighlight(c.id,i);renderChapter(cur);toast("Highlight removed");return;}
     if(r.value)hl.note=r.value;else delete hl.note;
     if(r.color&&r.color!=="y")hl.c=r.color;else delete hl.c;
+    hl.u=Date.now();
     lastHlColor=r.color||"y";store.set("hlColor",lastHlColor);
     store.set("highlights",highlights);
     renderChapter(cur);
   }]);
   ["y","g","b","p"].forEach(col=>{if((hl.c||"y")!==col)btns.push([{y:"🟡",g:"🟢",b:"🔵",p:"🟣"}[col],()=>{
     if(col==="y")delete hl.c;else hl.c=col;
+    hl.u=Date.now();
     lastHlColor=col;store.set("hlColor",col);
     store.set("highlights",highlights);renderChapter(cur);
   }]);});
@@ -4918,11 +4941,11 @@ function todayKey(){
   return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 }
 function readingStreak(){
-  let n=0;const d=new Date();
-  if(!stats.days[todayKey()])d.setDate(d.getDate()-1); // streak survives until today ends
+  let n=0;const d=new Date(),days=dayTotals("d");
+  if(!days[todayKey()])d.setDate(d.getDate()-1); // streak survives until today ends
   for(;;){
     const k=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
-    if(!stats.days[k])break;
+    if(!days[k])break;
     n++;d.setDate(d.getDate()-1);
   }
   return n;
@@ -5135,7 +5158,7 @@ function ttsExpand(on){
   bar.classList.toggle("expanded",on);
   ui.ttsExpanded=on;store.set("ui",ui);
   // the page keeps clear of the bar: re-measure and keep the reading spot
-  reader.style.setProperty("--ttsbar-h",bar.offsetHeight+"px");
+  document.documentElement.style.setProperty("--ttsbar-h",bar.offsetHeight+"px");
   if(reader.classList.contains("listening"))reflowKeepingPct(()=>{});
 }
 $("ttsMoreBtn").addEventListener("click",()=>ttsExpand(!$("ttsBar").classList.contains("expanded")));
@@ -5822,6 +5845,200 @@ function registerServiceWorker(){
   offlineCheck().then(paintOffline);
 }
 
+/* ================= sync between devices =================
+   Reading position, highlights, bookmarks, vocabulary, stats and pronunciation
+   fixes, kept the same on every device through one JSON file in a PRIVATE
+   GitHub repo the reader owns. No server: the page talks to GitHub's API with
+   a token kept on this device.
+
+   The state is flattened to one key per thing (syncFlat). `SY.base` remembers
+   a hash of every key as of the last sync, so a merge knows who changed what:
+   only here -> keep ours, only there -> take theirs, both -> syncPick. A key
+   that was in the base and is missing on one side was deleted there. */
+const SYNC_FILE="reader-sync.json";
+const SYNC_KEYS=new Set(["progress","last","lastBook","highlights","bookmarks","vocab","stats","ttsDict","ui"]);
+let SY=Object.assign({repo:"",key:"",dev:"",base:{},at:0,err:""},store.get("sync",{}));
+let syncOther=store.get("syncOther",{});   // other devices' "d:<device>:<day>" words and "s:…" seconds
+let syncBusy=false, syncDirty=false, syncT=null, syncApplying=false;
+const syncOn=()=>!!(SY.repo&&SY.key);
+const isLocalId=id=>/^local[:/]/.test(id); // books imported on this device exist nowhere else
+/* words ("d") or seconds ("s") per day over every device; days are counted per
+   device and added up, so two devices never overwrite each other's reading */
+function dayTotals(kind){
+  const out=Object.assign({},kind==="d"?stats.days:stats.secs);
+  for(const k in syncOther)if(k[0]===kind&&syncOn()){const day=k.slice(-10);out[day]=(out[day]||0)+syncOther[k];}
+  return out;
+}
+function syncFlat(){
+  const m={};
+  const each=(p,o)=>{for(const id in o)if(!isLocalId(id))m[p+id]=o[id];};
+  each("p:",progress);each("lb:",lastByBook);each("f:",stats.finished);each("a:",ui.archived||{});
+  if(last&&!isLocalId(last.id))m["l:"]=last;
+  for(const ch in highlights)if(!isLocalId(ch))
+    highlights[ch].forEach(h=>{m["h:"+ch+"|"+(h.t||0)+"|"+kHash(h.text)]=Object.assign({ch},h);});
+  bookmarks.forEach(b=>{if(!isLocalId(b.ch))m["b:"+b.ch+"|"+b.pct.toFixed(4)]=b;});
+  vocab.forEach(v=>{m["v:"+(v.d||0)+"|"+v.w]=v;});
+  for(const w in ttsDict)m["t:"+w]=ttsDict[w];
+  for(const d in stats.days)m["d:"+SY.dev+":"+d]=stats.days[d];
+  for(const d in stats.secs)m["s:"+SY.dev+":"+d]=stats.secs[d];
+  if(stats.goalMin)m["g:"]=stats.goalMin;
+  return Object.assign(m,syncOther);
+}
+const syncHash=v=>v===undefined?"":kHash(JSON.stringify(v));
+function syncPick(k,a,b){ // changed on both sides
+  if(a===undefined)return b;if(b===undefined)return a; // an edit beats a deletion
+  const newer=(a.u||a.t||0)>=(b.u||b.t||0)?a:b;
+  if(k.startsWith("p:"))return Object.assign({},newer,{max:Math.max(a.max||0,a.pct||0,b.max||0,b.pct||0)});
+  if(/^[ds]:/.test(k))return Math.max(a,b);
+  if(k.startsWith("f:"))return a<b?a:b;
+  return newer;
+}
+function syncMerge(base,L,R){
+  const M={};
+  for(const k of new Set([...Object.keys(L),...Object.keys(R)])){
+    const l=syncHash(L[k]),r=syncHash(R[k]),b=own(base,k)?base[k]:"";
+    const v=l===r||r===b?L[k]:l===b?R[k]:syncPick(k,L[k],R[k]);
+    if(v!==undefined)M[k]=v;
+  }
+  return M;
+}
+/* make the app's state equal to the merged map; local order is kept, new things go last */
+function syncApply(M,L){
+  const take=(p,old)=>{const o={};
+    for(const id in old)if(isLocalId(id)||own(M,p+id))o[id]=isLocalId(id)?old[id]:M[p+id];
+    for(const k in M)if(k.startsWith(p)&&!own(o,k.slice(p.length)))o[k.slice(p.length)]=M[k];
+    return o;};
+  progress=take("p:",progress);lastByBook=take("lb:",lastByBook);
+  stats.finished=take("f:",stats.finished);ui.archived=take("a:",ui.archived||{});ttsDict=take("t:",ttsDict);
+  if(M["l:"]&&!(last&&isLocalId(last.id)&&(last.t||0)>(M["l:"].t||0)))last=M["l:"];
+  const fresh=p=>Object.keys(M).filter(k=>k.startsWith(p)&&!own(L,k)).map(k=>M[k]);
+  const hls={};
+  for(const ch in highlights){
+    const list=isLocalId(ch)?highlights[ch]:highlights[ch].map(h=>M["h:"+ch+"|"+(h.t||0)+"|"+kHash(h.text)]).filter(Boolean)
+      .map(h=>{const {ch:_,...x}=h;return x;});
+    if(list.length)hls[ch]=list;
+  }
+  fresh("h:").sort((a,b)=>(a.t||0)-(b.t||0)).forEach(h=>{const {ch,...x}=h;(hls[ch]=hls[ch]||[]).push(x);});
+  highlights=hls;
+  bookmarks=bookmarks.filter(b=>isLocalId(b.ch)||own(M,"b:"+b.ch+"|"+b.pct.toFixed(4))).concat(fresh("b:"));
+  vocab=vocab.filter(v=>own(M,"v:"+(v.d||0)+"|"+v.w)).concat(fresh("v:")).sort((a,b)=>(b.d||0)-(a.d||0));
+  if(M["g:"])stats.goalMin=M["g:"];
+  syncOther={};
+  for(const k in M)if(/^[ds]:/.test(k)&&k.split(":")[1]!==SY.dev)syncOther[k]=M[k];
+  syncApplying=true;
+  try{
+    store.set("progress",progress);store.set("lastBook",lastByBook);store.set("last",last);store.set("stats",stats);
+    store.set("ui",ui);store.set("ttsDict",ttsDict);store.set("highlights",highlights);store.set("bookmarks",bookmarks);
+    store.set("vocab",vocab);store.set("syncOther",syncOther);
+  }finally{syncApplying=false;}
+}
+const b64enc=s=>{const u=new TextEncoder().encode(s);let b="";for(let i=0;i<u.length;i+=32768)b+=String.fromCharCode(...u.subarray(i,i+32768));return btoa(b);};
+const b64dec=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g,"")),c=>c.charCodeAt(0)));
+async function syncPull(){
+  let f;
+  try{f=await gh("GET",`/repos/${SY.repo}/contents/${SYNC_FILE}`,null,SY.key);}
+  catch(e){if(e.status===404)return {map:null};throw e;}           // nothing there yet
+  if(!f.content)f.content=(await gh("GET",`/repos/${SY.repo}/git/blobs/${f.sha}`,null,SY.key)).content; // over 1 MB
+  const o=JSON.parse(b64dec(f.content));
+  if(!o||o.app!=="hkr-sync"||!o.map)throw new Error(SYNC_FILE+" in that repo isn't a sync file");
+  return {map:o.map,sha:f.sha};
+}
+/* something open that a change underneath would break: try again shortly */
+function syncHold(){return !sheetClosed()||!hlPop.classList.contains("hidden")||(!reader.classList.contains("hidden")&&!!selectionInContent());}
+async function syncRun(manual){
+  if(!syncOn()||syncBusy||share)return;
+  if(!navigator.onLine){if(manual)toast("You're offline — it syncs when you're back");return;}
+  clearTimeout(syncT);syncT=null;syncBusy=true;syncDirty=false;
+  try{
+    if(!reader.classList.contains("hidden"))saveProgress();
+    for(let n=0;;n++){
+      const rem=await syncPull();
+      if(syncHold()){syncDirty=true;break;}
+      // no file (first device, or it was deleted): nothing counts as "deleted there"
+      const R=rem.map||{},base=Object.keys(R).length?SY.base:{};
+      if(!Object.keys(base).length) // days restored from another device's backup are already counted there
+        for(const k in R){const [t,dev,day]=k.split(":"),mine=t==="d"?stats.days:t==="s"?stats.secs:null;
+          if(mine&&dev!==SY.dev&&mine[day]===R[k])delete mine[day];}
+      const L=syncFlat(),M=syncMerge(base,L,R);
+      const differs=(a,b)=>Object.keys(a).length!==Object.keys(b).length||Object.keys(a).some(k=>syncHash(a[k])!==syncHash(b[k]));
+      const incoming=differs(M,L);
+      if(incoming)syncApply(M,L);
+      if(differs(M,R)){
+        try{await gh("PUT",`/repos/${SY.repo}/contents/${SYNC_FILE}`,Object.assign({message:"reader sync",
+          content:b64enc(JSON.stringify({app:"hkr-sync",v:1,map:M}))},rem.sha?{sha:rem.sha}:{}),SY.key);}
+        catch(e){if((e.status===409||e.status===422)&&n<3){if(incoming)syncShow(M,L);continue;}throw e;} // another device was quicker
+      }
+      SY.base={};for(const k in M)SY.base[k]=syncHash(M[k]);
+      SY.at=Date.now();SY.err="";
+      if(incoming)syncShow(M,L);
+      if(manual)toast("Synced");
+      break;
+    }
+  }catch(e){
+    SY.err=e.status===401?"The token was rejected — connect again":e.status===403||e.status===404?"The token can't write to "+SY.repo:String(e.message||e).slice(0,120);
+    if(manual)toast("Sync failed: "+SY.err,null,null,8000);
+  }
+  store.set("sync",SY);syncBusy=false;paintSync();
+  if(syncDirty)syncSoon(20000);
+}
+/* bring what is on screen up to date after changes arrived */
+function syncShow(M,L){
+  if(!reader.classList.contains("hidden")&&cur>=0){
+    const c=CHAPTERS[cur],pre="h:"+c.id+"|",sig=m=>Object.keys(m).filter(k=>k.startsWith(pre)).map(k=>k+syncHash(m[k])).join();
+    if(sig(M)!==sig(L))renderChapter(cur);
+    if(ttsSpeaking)return;
+    const there=last&&chapterById(last.id),p=M["p:"+c.id],q=L["p:"+c.id];
+    if(there&&there.id!==c.id&&(!L["l:"]||L["l:"].id!==there.id))
+      toast(`On your other device: ${there.title}`,"Open",()=>nav(chapterHash(there)),12000);
+    else if(p&&(!q||p.t!==q.t)&&Math.abs(p.pct-curPct())>.02)
+      toast(`You were at ${Math.round(p.pct*100)}% on your other device`,"Go there",()=>{goToPct(p.pct,true);},12000);
+    return;
+  }
+  const a=document.activeElement;
+  if(!locked.classList.contains("hidden")||a&&/INPUT|TEXTAREA/.test(a.tagName))return; // don't redraw under someone typing
+  const y=window.scrollY;routeNow(curHash());window.scrollTo(0,y);
+}
+function syncSoon(ms){
+  if(!syncOn()||syncApplying)return;
+  syncDirty=true;
+  if(!syncT&&!syncBusy)syncT=setTimeout(()=>{syncT=null;syncRun();},ms||180000);
+}
+document.addEventListener("visibilitychange",()=>{
+  if(document.visibilityState==="hidden"){if(syncDirty)syncRun();}
+  else if(Date.now()-SY.at>60000)syncRun();
+});
+window.addEventListener("online",()=>{if(syncOn())syncRun();});
+function agoText(t){const m=Math.round((Date.now()-t)/60000);return m<1?"just now":m<60?m+" min ago":m<1440?Math.round(m/60)+" h ago":Math.round(m/1440)+" d ago";}
+function syncLabel(){return !syncOn()?"⇅ Sync my devices":SY.err?"⚠ Sync needs a look":SY.at?"⇅ Synced "+agoText(SY.at):"⇅ Syncing…";}
+function paintSync(){const b=$("btnSync");if(b)b.textContent=syncLabel();}
+async function syncSetup(){
+  if(syncOn()){
+    actionMenu("Sync · "+SY.repo,[
+      {icon:"⇅",label:"Sync now",sub:SY.err||(SY.at?"Last synced "+agoText(SY.at):"Not synced yet"),fn:()=>syncRun(true)},
+      {icon:"✕",label:"Stop syncing this device",sub:"Everything stays here, and in the repo",fn:()=>{
+        SY=Object.assign(SY,{repo:"",key:"",base:{},at:0,err:""});store.set("sync",SY);
+        syncOther={};store.set("syncOther",syncOther);renderHome();toast("Sync is off on this device");}},
+    ]);
+    return;
+  }
+  const owner=ghRepo().split("/")[0];
+  const q=await sheet({title:"Sync my devices · 1 of 2",multiline:false,value:owner?owner+"/reader-sync":"",placeholder:"owner/repo",ok:"Next",
+    hint:`Your place, highlights, bookmarks, words and stats are kept in one file in a <b>private</b> GitHub repo. Create an empty one at <a href="https://github.com/new" target="_blank" rel="noopener">github.com/new</a>, then type its name here.`});
+  if(!q||!q.value)return;
+  const repo=q.value.replace(/^https?:\/\/github\.com\//,"").replace(/(\.git)?\/*$/,"");
+  if(!/^[\w.-]+\/[\w.-]+$/.test(repo)){toast("That isn't an owner/repo name");return;}
+  const k=await sheet({title:"Sync my devices · 2 of 2",multiline:false,placeholder:"github_pat_…",ok:"Connect",
+    hint:`A <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">fine-grained token</a> for <b>${esc(repo)}</b> only, with <b>Contents: read and write</b>. It is kept on this device and is not part of backups. Do these two steps once on each device.`});
+  if(!k||!k.value)return;
+  try{
+    const info=await gh("GET","/repos/"+repo,null,k.value);
+    if(!info.private){toast(repo+" is public — anyone could read your notes. Use a private repo.",null,null,9000);return;}
+  }catch(e){toast("Couldn't open that repo: "+e.message,null,null,8000);return;}
+  SY={repo,key:k.value,dev:SY.dev||Math.random().toString(36).slice(2,8),base:{},at:0,err:""};
+  store.set("sync",SY);paintSync();
+  await syncRun(true);
+}
+
 /* ================= reading time =================
    Seconds actually spent with a chapter on screen (tab visible), bucketed
    per day for the stats page, plus time spent listening (screen on or off).
@@ -6492,6 +6709,18 @@ async function importFiles(files){
     toast(added===1&&b?`“${b.title}” added — ${b.chapters.length} chapters`:`${added} books added`,
       b?"Open":null,()=>nav(bookHash(b)),8000);
   }else paintImportBar();
+}
+/* pasted text becomes a book like a file would: headings or chapter markers
+   split it, anything else is one chapter named after its first line */
+async function pasteBook(){
+  const r=await sheet({title:"Paste text",placeholder:"An article, notes, a chapter…",ok:"Add to library",
+    hint:"“# Heading” lines start new chapters. The first line becomes the title."});
+  if(!r||!r.value)return;
+  const text=r.value,line=text.split("\n").find(l=>l.trim()).replace(/^[#>*\s-]+/,"").replace(/[*_`]/g,"").trim();
+  const name=(line.length>70?line.slice(0,70).replace(/\s+\S*$/,"")+"…":line)||"Pasted text";
+  const isMd=/^(#{1,6}\s|[-*+]\s|\d+\.\s|>|```|\||<!--)|\*\*|\]\(/m.test(text);
+  // names go through the file importer, which reads "-" and "_" as spaces
+  importFiles([new File([text],name.replace(/[-_]+/g," ")+(isMd?".md":".txt"),{type:"text/plain"})]);
 }
 /* files handed over by the OS: Web Share Target (service worker parked them
    in a cache, then redirected to ?shared=1) and the File Handling API */
