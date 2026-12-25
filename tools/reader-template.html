@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#fafaf7">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23b3762f'/%3E%3Cpath d='M16 8c-3-2-7-2-9-1v17c2-1 6-1 9 1 3-2 7-2 9-1V7c-2-1-6-1-9 1Z' fill='none' stroke='white' stroke-width='1.6'/%3E%3Cpath d='M16 8v17' stroke='white' stroke-width='1.6'/%3E%3C/svg%3E">
-<link rel="apple-touch-icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI1MTIiIGhlaWdodD0iNTEyIj48cmVjdCB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiIgcng9IjExMCIgZmlsbD0iI2IzNzYyZiIvPjxnIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSIyNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNMjU2IDE1MiBDMjEwIDEyMiAxNTAgMTIyIDEyMCAxNDAgTDEyMCAzNzIgQzE1MCAzNTQgMjEwIDM1NCAyNTYgMzg0Ii8+PHBhdGggZD0iTTI1NiAxNTIgQzMwMiAxMjIgMzYyIDEyMiAzOTIgMTQwIEwzOTIgMzcyIEMzNjIgMzU0IDMwMiAzNTQgMjU2IDM4NCIvPjxsaW5lIHgxPSIyNTYiIHkxPSIxNTIiIHgyPSIyNTYiIHkyPSIzODQiLz48L2c+PC9zdmc+">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <title>Library</title>
 <style>
 /* ---------- design tokens / themes ----------
@@ -1074,6 +1074,7 @@ const ACCESS_HASH = __ACCESS_HASH__;   // sha256 hex of the site key; null = ope
 const NARRATED = __NARRATED__;         // chapter id -> {u,m,d,l}: studio audio made on the Mac (tools/narrate)
 const BUILD_ID = "__BUILD_ID__";
 const OFFLINE_CACHE = "__OFFLINE_CACHE__";
+const AUDIO_CACHE = "__AUDIO_CACHE__";     // saved studio audio: its own cache, so updates never delete it
 const SHARE_INBOX = "__SHARE_INBOX__";
 const BOOKS = {};
 function indexLibrary(){
@@ -3138,7 +3139,7 @@ function studioUrls(b){
 }
 async function audioSavedCount(b){
   const urls=studioUrls(b);
-  try{const c=await caches.open(OFFLINE_CACHE);let n=0;
+  try{const c=await caches.open(AUDIO_CACHE);let n=0;
     for(const u of urls)if(await c.match(u))n++;
     return [n,urls.length];
   }catch(e){return [0,urls.length];}
@@ -3153,7 +3154,7 @@ async function saveBookAudio(b,btn){
   show();
   try{
     if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
-    const c=await caches.open(OFFLINE_CACHE);
+    const c=await caches.open(AUDIO_CACHE);
     // drop this book's older recordings (a different ?v=) so they don't take space
     const dirs=new Set(urls.map(u=>u.split("?")[0].replace(/[^/]+$/,"")));
     for(const k of await c.keys())
@@ -5608,18 +5609,19 @@ async function offlineCheck(){
   if(!OFFLINE_OK)return false;
   try{
     const c=await caches.open(OFFLINE_CACHE);
-    offlineReady=!!(await c.match("./index.html")||await c.match("./")||await c.match(location.href));
+    offlineReady=!!await c.match("./index.html");
   }catch(e){offlineReady=false;}
   return offlineReady;
 }
 async function offlineSave(){
   if(!OFFLINE_OK||offlineBusy)return;
   offlineBusy=true; paintOffline();
+  let saved=false;
   try{
     const c=await caches.open(OFFLINE_CACHE);
     // {cache:"reload"} bypasses the HTTP cache so we store a fresh copy.
-    await Promise.allSettled(["./","./index.html","./manifest.webmanifest"]
-      .map(u=>c.add(new Request(u,{cache:"reload"}))));
+    await c.add(new Request("./index.html",{cache:"reload"}));   // the library itself: if this fails, nothing was saved
+    await c.add(new Request("./manifest.webmanifest",{cache:"reload"})).catch(()=>{});
     // every chapter's figures, not only the ones on screen: a diagram you
     // haven't reached yet must still be there with no connection
     const srcs=[...document.querySelectorAll("img[src]")].map(i=>i.getAttribute("src"));
@@ -5627,10 +5629,10 @@ async function offlineSave(){
     CHAPTERS.forEach(c=>{let m;imgRe.lastIndex=0;while((m=imgRe.exec(c.md||"")))srcs.push(m[1]);});
     const imgs=srcs.filter(s=>s&&!/^(data:|blob:|https?:)/i.test(s));
     await Promise.allSettled([...new Set(imgs)].map(u=>c.add(new Request(u,{cache:"reload"}))));
-    offlineReady=true;
-  }catch(e){offlineReady=false;}
-  offlineBusy=false; paintOffline();
-  if(offlineReady)toast("Library saved for offline reading");
+    saved=true;
+  }catch(e){}
+  offlineBusy=false; await offlineCheck(); paintOffline();
+  toast(saved?"Library saved for offline reading":"Couldn't download the library — check the connection and try again");
 }
 function offlineBarHtml(){
   if(!OFFLINE_OK)return "";
