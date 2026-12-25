@@ -40,8 +40,8 @@ so GitHub Pages never serves a stale build.
 
 The build prints `!` warnings for content the reader can't display well:
 chapters missing a `# Title` H1, duplicate `NN-` prefixes in one folder,
-missing image files, lists nested deeper than one level, and an oversized
-`index.html` (>8 MB). Images in the markdown *do* render; footnotes render as
+missing image files, and an oversized `index.html` (>8 MB). Building the same
+library twice gives the same bytes (the build id is a hash of the content). Images in the markdown *do* render; footnotes render as
 superscripts. The Python EPUB path still drops images — import on the Home
 screen (or a phone) keeps small figures.
 
@@ -255,8 +255,14 @@ Top-to-bottom map:
   "Importing content"), `epub-import.py` (convert whole EPUBs dropped in
   `public/epub/` — see "Importing EPUBs"), `epub-to-markdown.py` (one chapter of
   an EPUB you own).
-- Reading progress lives in the *browser's* localStorage, not in this repo —
-  clearing site data or switching devices resets it.
+- `tools/test-reader.mjs` — browser tests for the built reader (about 30 s; needs
+  Chrome and `npm install` in `tools/podcast`). Run it after changing the template:
+  `python3 tools/build-reader.py && node tools/test-reader.mjs`, or name groups
+  to run only those (`… listen sync`).
+- `tools/devserver.py` — the local server both `--serve` modes use (byte ranges
+  for audio; never serves `tools/`, `.git` or dot-files).
+- Reading progress lives in the *browser's* localStorage, not in this repo. Turn
+  on **Sync** (below) to have it on every device.
 
 ## Reader UI cheat-sheet
 
@@ -274,7 +280,8 @@ Top-to-bottom map:
 - "Continue reading" card on Home jumps to the last-read chapter across all books;
   each book's TOC additionally remembers its own last-read chapter.
 - **Search** (box on Home, or press `/`): full-text search across every chapter,
-  with matched snippets; tap a result to open the chapter.
+  with matched snippets; tap a result to open the chapter at that passage. An
+  exact phrase ranks above the same words scattered about.
 - **Quick open** (`⌘K`/`Ctrl-K`, or the ⌘ button on Home/TOC/reader): a command
   palette that jumps straight to any book or chapter by title from any view —
   arrow keys + Enter to pick. Empty query shows "Continue reading", the open
@@ -318,11 +325,15 @@ Top-to-bottom map:
   speaks acronyms letter-by-letter ("UHI" → "U H I"), expands e.g./i.e./etc.,
   and the 🗣 button adds custom fixes (e.g. "Uniswap" → "you-nee-swap") to a
   per-browser dictionary that's included in backups. Reading continues into the
-  next chapter. A ⏾ **sleep timer** (5/15/30/60 min) pauses the voice, and
+  next chapter. A ⏾ **sleep timer** (5/15/30/60 min, or the end of the chapter) pauses the voice, and
   lock-screen controls use the audio element (this is real audio, so iOS can
   keep it going with the screen off — the old Web Speech path could not).
   **About voices** explains the one-time download and, if you prefer them, how
   to install a Premium system voice.
+- **Paste text**: 📋 at the bottom of Home turns an article or notes into a book on
+  this device. `# Headings` split it into chapters.
+- **A highlight a day**: with three or more highlights, Home shows one of them each
+  day; tap it to open the passage.
 - **TOC filter**: books with 10+ chapters get a filter box on their TOC page.
 - **Sharing**: the ⤴ button on a book's TOC page copies a link that opens *just
   that book* (`#s/b/<bookId>`) — the recipient sees the book's TOC and chapters
@@ -355,6 +366,24 @@ Top-to-bottom map:
   highlights, bookmarks, vocabulary, reading stats and settings as JSON;
   "⬆ Restore backup" imports it — use this before clearing site data or when
   switching devices.
+
+## Sync between devices
+
+**⇅ Sync my devices** (bottom of Home) keeps your place, highlights, notes,
+bookmarks, vocabulary, reading stats, pronunciation fixes and archived books the
+same everywhere. There is no server: the page keeps one file, `reader-sync.json`,
+in a **private** GitHub repo you own.
+
+1. Create an empty private repo (e.g. `reader-sync`) at github.com/new.
+2. Make a *fine-grained* token for that repo only, with **Contents: read and write**.
+3. On each device: ⇅ Sync my devices → repo name → token.
+
+It syncs when the app opens, when you leave it, and every three minutes while you
+read. A public repo is refused. If two devices changed the same thing, the newer
+change wins; the furthest point read in a chapter is always kept, and reading time
+from different devices is added up. When another device was further on, a toast
+offers to take you there. Tokens stay on the device: they are in neither the sync
+file nor backups. Books imported on a device are not synced (use a backup).
 
 ## Mobile UI system
 
@@ -422,9 +451,10 @@ at a time, and flips to **✓ Audio saved**. Audio links carry `?v=<hash+bytes>`
 re-recorded chapter is fetched fresh, and Save audio clears the book's older copies.
 
 When you rebuild after changing content, online visitors get the fresh page
-automatically (network-first). If you ever change `sw.js` itself, bump
-`OFFLINE_CACHE` in `tools/build-reader.py` so stale caches are discarded on the
-next visit.
+automatically: the saved copy opens at once and a "new version" toast follows. If
+you ever change `sw.js` itself, bump `OFFLINE_CACHE` in `tools/build-reader.py` so
+stale caches are discarded on the next visit. Saved audiobooks are in a separate
+cache (`AUDIO_CACHE`) and survive that.
 
 All three files (`index.html`, `sw.js`, `manifest.webmanifest`) must be deployed
 together at the same path (GitHub Pages serves the repo root, so this is automatic).
