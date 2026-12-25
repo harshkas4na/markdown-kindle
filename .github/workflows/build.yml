@@ -11,6 +11,7 @@ on:
       - "library/**"
       - "audio/**"
       - "tools/**"
+      - "voice/worker.js"
       - ".github/workflows/build.yml"
 
 permissions:

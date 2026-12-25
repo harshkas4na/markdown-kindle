@@ -23,7 +23,7 @@ try {
   const page = await browser.newPage();
   await page.goto(pathToFileURL(path.join(ROOT, "index.html")).href);
   const data = await page.evaluate((bookId) => {
-    S.ttsVoice = "kokoro:af_heart"; S.ttsDlg = ""; S.ttsSkipHead = false;
+    S.ttsVoice = "live:F1"; S.ttsDlg = ""; S.ttsSkipHead = false;
     const b = Array.isArray(BOOKS) ? BOOKS.find(x => x.id === bookId) : BOOKS[bookId];
     if (!b) return null;
     return {

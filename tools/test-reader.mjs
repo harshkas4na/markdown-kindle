@@ -11,7 +11,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { chromium } from "./podcast/node_modules/playwright-core/index.mjs";
+import { chromium, webkit } from "./podcast/node_modules/playwright-core/index.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PORT = 8123, BASE = `http://127.0.0.1:${PORT}/`;
@@ -29,7 +29,7 @@ const browser = await chromium.launch({ channel: "chrome", headless: true, args:
 const errors = [];
 /* a fresh device, already unlocked */
 async function device(opts = {}) {
-  const ctx = await browser.newContext({ viewport: opts.viewport || { width: 1000, height: 800 }, serviceWorkers: opts.sw ? "allow" : "block" });
+  const ctx = await (opts.browser || browser).newContext({ viewport: opts.viewport || { width: 1000, height: 800 }, serviceWorkers: opts.sw ? "allow" : "block" });
   if (!opts.locked) await ctx.addInitScript(() => localStorage.setItem("hkr.unlocked", "1"));
   await ctx.addInitScript(() => { window.confirm = window.alert = () => { throw new Error("dialog"); }; });
   const page = await ctx.newPage();
@@ -229,6 +229,31 @@ async sync() {
   check(arch === true, "the commit is made with GitHub's real endpoints", arch);
   check(!/claude|co-authored/i.test((calls.find(c => c[1].endsWith("/git/commits")) || [])[2] || ""), "its message is only the message");
   await A.context().close(); await B.context().close();
+},
+async voice() {
+  section("Live voice");
+  // Safari's engine too, when Playwright has it (node tools/podcast/node_modules/playwright-core/cli.js install webkit):
+  // the last voice worked in Chrome and could never start on an iPhone
+  const safari = fs.existsSync(webkit.executablePath()) ? await webkit.launch() : null;
+  if (!safari) log("  (Safari's engine is not installed: Chrome only)");
+  const listen = async (name, b) => {
+    const p = await device({ sw: true, browser: b });
+    await p.evaluate(() => navigator.serviceWorker.ready); await p.waitForTimeout(1500);
+    await p.reload(); await p.waitForFunction(() => booted);
+    const outside = []; p.context().on("request", r => { if (!r.url().startsWith(BASE) && /^http/.test(r.url())) outside.push(r.url()); });
+    const id = await p.evaluate(() => CHAPTERS.find(c => !NARRATED[c.id] && c.words > 600).id); await open(p, id, 600);
+    // a real tap: Safari starts sound only from one
+    await p.evaluate(() => { const b = document.createElement("button"); b.id = "tapme"; b.style.cssText = "position:fixed;inset:0 auto auto 0;width:80px;height:80px;z-index:99999"; b.onclick = () => { b.remove(); ttsOpen(true); }; document.body.append(b); });
+    await p.click("#tapme");
+    const ok = await p.waitForFunction(() => liveFailed || ($("ttsAudio").dataset.kind === "speech" && ttsIdx > 8), null, { timeout: 45000, polling: 200 }).then(() => true, () => false);
+    const st = await p.evaluate(() => ({ isolated: crossOriginIsolated, failed: liveFailed, word: ttsIdx, work: +kRtf.toFixed(2), toast: $("toast") && $("toast").textContent }));
+    check(ok && !st.failed && st.word > 8, `${name}: downloads, speaks and moves through the text`, st);
+    check(st.isolated && st.work < 1, `${name}: faster than speech (${st.work} s of work per second)`, st);
+    check(!outside.length, `${name}: nothing is fetched from another site`, outside.slice(0, 3));
+    await p.context().close();
+  };
+  await listen("Chrome", browser);
+  if (safari) { await listen("Safari's engine", safari); await safari.close(); }
 },
 async back() {
   section("Back and home");

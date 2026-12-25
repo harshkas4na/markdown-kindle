@@ -52,7 +52,7 @@ VERSION_OUT = os.path.join(ROOT, "version.json")
 # Bump this when the service worker's *logic* changes so old workers' caches are
 # discarded. Content updates do not need a bump: the worker re-validates the
 # page on every visit and tells the open page when a newer build has landed.
-OFFLINE_CACHE = "library-offline-v8"
+OFFLINE_CACHE = "library-offline-v9"
 # Studio audio has its own cache, so bumping the one above never throws away
 # audiobooks someone saved for a flight. Leave this name alone.
 AUDIO_CACHE = "library-audio-v1"
@@ -218,6 +218,8 @@ self.addEventListener("fetch", e => {
   }
   if (req.method !== "GET") return;
   if (url.pathname === ROOT + "version.json") return;      // always the network's answer, never stored
+  // the live voice's weights: voice/worker.js keeps them itself (68 MB, once)
+  if (url.pathname.startsWith(ROOT + "voice/") && !/\\.(m?js|wasm)$/.test(url.pathname)) return;
 
   // only the reader itself: opening another file of the site (a podcast feed, an
   // mp3) must show that file, and must never be stored as the offline library
@@ -243,10 +245,11 @@ self.addEventListener("fetch", e => {
     try {
       const fresh = await fetch(req);
       if (fresh && fresh.status === 200) cache.put(req, fresh.clone()).catch(() => {});
-      return fresh;
+      // a worker inside an isolated page must carry the same headers as the page
+      return /\\.m?js$/.test(url.pathname) ? isolated(fresh) : fresh;
     } catch (err) {
       const cached = await cache.match(req, {ignoreSearch: true});
-      return cached || Response.error();
+      return cached ? isolated(cached) : Response.error();
     }
   })());
 });
@@ -503,6 +506,11 @@ def embed(obj):
     return json.dumps(obj, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
 
 
+def file_hash(rel):
+    with open(os.path.join(ROOT, rel), "rb") as fh:
+        return hashlib.sha256(fh.read()).hexdigest()[:10]
+
+
 def fill(tpl, values):
     """Replace every placeholder in one pass, so a chapter that happens to
     contain the text of a placeholder is left alone."""
@@ -614,7 +622,7 @@ def build():
     values = {"__LIB_DATA__": embed(sections), "__CHAPTER_DATA__": embed(chapters),
               "__ACCESS_HASH__": embed(token_hash), "__NARRATED__": embed(narrated),
               "__OFFLINE_CACHE__": OFFLINE_CACHE, "__AUDIO_CACHE__": AUDIO_CACHE,
-              "__SHARE_INBOX__": SHARE_INBOX_CACHE}
+              "__SHARE_INBOX__": SHARE_INBOX_CACHE, "__LIVE_V__": file_hash("voice/worker.js")}
     digest = hashlib.sha256((tpl + SERVICE_WORKER).encode("utf-8"))
     for v in values.values():
         digest.update(v.encode("utf-8"))
