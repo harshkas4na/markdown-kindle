@@ -269,7 +269,11 @@ Top-to-bottom map:
 - **Home** → tap a cover → **book TOC** → tap a chapter → **reader**.
 - In the reader: tap center = toolbars, tap/swipe edges = turn page (the page
   follows the finger), `←/→`/space = pages, `T` = theme, `+/-` = font size,
-  `B`/⚑ = bookmark this page, `Esc`/‹ = back to wherever you came from.
+  `B`/⚑ = bookmark this page, `Esc`/‹ = back to wherever you came from,
+  ⌂ = straight to the library.
+- **Going home**: ⌂ in the reader, **‹ Library** on any book page, or the phone's own
+  back button — which always leads chapter → book → library, also when the app
+  opened straight into a chapter.
 - Changing chapter: swipe past the last/first page (page mode), swipe sideways
   or pull up past the end (scroll mode), the **Up next** card under every
   chapter's last line, or tap the title in the top bar for the chapter list.
@@ -451,12 +455,14 @@ at a time, and flips to **✓ Audio saved**. Audio links carry `?v=<hash+bytes>`
 re-recorded chapter is fetched fresh, and Save audio clears the book's older copies.
 
 When you rebuild after changing content, online visitors get the fresh page
-automatically: the saved copy opens at once and a "new version" toast follows. If
+automatically: the saved copy opens at once, and the page compares its build with
+`version.json` when it opens or comes back into view. If nobody has touched it yet it
+reloads by itself; otherwise it says so, in a toast and at the top of Home. If
 you ever change `sw.js` itself, bump `OFFLINE_CACHE` in `tools/build-reader.py` so
 stale caches are discarded on the next visit. Saved audiobooks are in a separate
 cache (`AUDIO_CACHE`) and survive that.
 
-All three files (`index.html`, `sw.js`, `manifest.webmanifest`) must be deployed
+All four files (`index.html`, `sw.js`, `manifest.webmanifest`, `version.json`) must be deployed
 together at the same path (GitHub Pages serves the repo root, so this is automatic).
 
 ## Archiving and deleting books from the phone

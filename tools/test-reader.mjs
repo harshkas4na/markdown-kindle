@@ -230,12 +230,51 @@ async sync() {
   check(!/claude|co-authored/i.test((calls.find(c => c[1].endsWith("/git/commits")) || [])[2] || ""), "its message is only the message");
   await A.context().close(); await B.context().close();
 },
+async back() {
+  section("Back and home");
+  const at = page => page.evaluate(() => !home.classList.contains("hidden") ? "home" : !reader.classList.contains("hidden") ? "reader" : "book");
+  const tap = async (page, sel) => { await page.evaluate(sel => { showBars(); document.querySelector(sel).click(); }, sel); await page.waitForTimeout(700); return at(page); };
+  // straight into a chapter, the way the home-screen app opens
+  const first = await device(), id = await first.evaluate(() => CHAPTERS.find(c => c.words > 800).id); await first.context().close();
+  const p = await device({ hash: "#c/" + encodeURIComponent(id) }); await p.waitForTimeout(500);
+  check(await at(p) === "reader", "opens on the chapter");
+  check(await tap(p, "#btnToc") === "book", "‹ goes to its book"); check(await tap(p, "#tocBack") === "home", "‹ again goes home, not back to the chapter");
+  await open(p, id); check(await tap(p, "#btnHome") === "home", "the house button goes home in one tap");
+  // the phone's own back button
+  const q = await device({ hash: "#c/" + encodeURIComponent(id) }); await q.waitForTimeout(500);
+  await q.evaluate(() => history.back()); await q.waitForTimeout(500); const one = await at(q);
+  await q.evaluate(() => history.back()); await q.waitForTimeout(500);
+  check(one === "book" && await at(q) === "home", "the phone's back button: chapter, book, home", [one, await at(q)]);
+  // deep: book → chapter → book overview → other tabs
+  await q.evaluate(id => nav(bookHash(BOOKS[chapterById(id).book])), id); await q.waitForTimeout(500); await open(q, id);
+  await q.reload(); await q.waitForFunction(() => booted && cur >= 0); await q.waitForTimeout(400);
+  check(await tap(q, "#btnToc") === "book" && await tap(q, "#tocBack") === "home", "still right after a reload");
+  const len = await q.evaluate(async () => { const w = ms => new Promise(r => setTimeout(r, ms)), a = history.length;
+    for (let i = 0; i < 4; i++) { nav(bookHash(Object.values(BOOKS)[i])); await w(350); goHome(); await w(350); } return history.length - a; });
+  check(len <= 1, "going home doesn't pile up history", len);
+  await p.context().close(); await q.context().close();
+},
+async update() {
+  section("New versions");
+  const p = await device(), page = await p.evaluate(async () => (await fetch("index.html")).text()), id = await p.evaluate(() => BUILD_ID);
+  let build = "aaaaaaaaaa";
+  await p.route("**/version.json*", r => r.fulfill({ contentType: "application/json", body: JSON.stringify({ build }) }));
+  await p.route(u => u.pathname === "/index.html" || u.pathname === "/", r => r.fulfill({ contentType: "text/html", body: page.replaceAll(id, build) }));
+  await p.evaluate(() => { updChecked = 0; shownAt = Date.now(); document.dispatchEvent(new Event("visibilitychange")); });
+  check(await p.waitForFunction(b => typeof BUILD_ID !== "undefined" && BUILD_ID === b, build, { timeout: 15000 }).then(() => true, () => false), "an untouched page updates itself when it comes back into view");
+  await p.waitForFunction(() => booted); await p.waitForTimeout(800); build = "bbbbbbbbbb";
+  await p.mouse.move(5, 5); await p.keyboard.press("Shift");
+  await p.evaluate(() => { shownAt = 0; checkUpdate(true); }); await p.waitForTimeout(2500);
+  check(await p.evaluate(() => BUILD_ID === "aaaaaaaaaa" && /new version/i.test($("toast").textContent) && /tap to update/.test($("updateBar").textContent)), "one in use is told, not interrupted");
+  await p.click("#updateBar button"); check(await p.waitForFunction(() => typeof BUILD_ID !== "undefined" && BUILD_ID === "bbbbbbbbbb", null, { timeout: 15000 }).then(() => true, () => false), "tapping it updates");
+  await p.context().close();
+},
 async offline() {
   section("Import");
   const I = await device();
   const imp = await I.evaluate(async () => {
     pasteBook(); await new Promise(r => setTimeout(r, 50)); $("sheetIn").value = "A pasted article\n\nFirst paragraph here.\n\nSecond paragraph."; document.querySelector('#sheet [data-act="ok"]').click();
-    await new Promise(r => setTimeout(r, 900)); const b = Object.values(BOOKS).find(b => b.local); return b && { t: b.title, md: CHAPTERS[b.chapters[0]].md };
+    let b; for (let i = 0; i < 100 && !b; i++) { await new Promise(r => setTimeout(r, 100)); b = Object.values(BOOKS).find(b => b.local); } return b && { t: b.title, md: CHAPTERS[b.chapters[0]].md };
   });
   check(imp && imp.t === "A pasted article" && /Second paragraph/.test(imp.md), "pasted text becomes a book", imp);
   await I.context().close();

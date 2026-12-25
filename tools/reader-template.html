@@ -164,6 +164,7 @@ html[data-theme="dark"] .hc-b,html[data-theme="black"] .hc-b{background:#3f87b8;
 html[data-theme="dark"] .hc-p,html[data-theme="black"] .hc-p{background:#b35f88;}
 
 /* ---------- home / library ---------- */
+#tocBack{width:auto; padding:0 15px 0 12px; font-size:15px; font-weight:600;}
 .lib-top{display:flex; justify-content:space-between; align-items:center; gap:10px;}
 #home h1{font-size:31px; line-height:1.1; margin:14px 2px 2px; letter-spacing:-.035em;}
 #home .sub{color:var(--muted); font-size:13.5px; margin:4px 2px 0;}
@@ -865,6 +866,7 @@ input[type=range]{flex:1; accent-color:var(--accent); height:32px; margin:0;}
 
   <header id="topbar" class="bar off">
     <button class="icon-btn" id="btnToc" title="Back (Esc)" aria-label="Back"><svg class="ic" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></button>
+    <button class="icon-btn" id="btnHome" title="Library — all your books" aria-label="Library"><svg class="ic" viewBox="0 0 24 24"><path d="m4 11 8-7 8 7"/><path d="M6 9.5V20h12V9.5M10 20v-6h4v6"/></svg></button>
     <button class="title" id="barTitle" title="Chapters" aria-label="Chapters"></button>
     <button class="icon-btn" id="btnBkm" title="Bookmark this page (B)" aria-label="Bookmark">⚐</button>
     <button class="icon-btn" id="btnQk" title="Quick open — jump to any book or chapter (⌘K)" aria-label="Quick open">⌘</button>
@@ -1422,21 +1424,44 @@ function nav(h){ if(location.hash===h){route();} else {location.hash=h;} }
    leaves the reader instead of stepping through every chapter read */
 function navReplace(h){
   if(location.hash===h){route();return;}
-  navStackReplace=true;
   history.replaceState(history.state,"",location.pathname+location.search+h);
   onHashChange();
 }
-/* the in-app back stack (hashes), so ‹ goes where you came from, like iOS */
-const navStack=[];let navStackReplace=false;
+/* the app's own history: entry i shows navStack[i]. The index lives in
+   history.state, so it stays right through reloads and the phone's own back */
+let navStack=[],navPos=-1;
+try{navStack=JSON.parse(sessionStorage.getItem("hkr.nav"))||[];}catch(e){}
+const navAt=()=>history.state&&Number.isInteger(history.state.i)?history.state.i:-1;
+const decHash=h=>{try{return decodeURIComponent(h);}catch(e){return h;}};
 function navNote(h){
-  if(navStackReplace){navStackReplace=false;if(navStack.length)navStack[navStack.length-1]=h;else navStack.push(h);return;}
-  if(navStack.length>1&&navStack[navStack.length-2]===h)navStack.pop();
-  else if(navStack[navStack.length-1]!==h)navStack.push(h);
+  let i=navAt();
+  if(i<0){i=navPos+1;history.replaceState({i},"",location.href);navStack.length=i;} // a new entry drops the ones ahead
+  navStack[i]=h;navPos=i;
+  try{sessionStorage.setItem("hkr.nav",JSON.stringify(navStack));}catch(e){}
+}
+/* opened straight into a chapter or a page (home-screen launch, a link): put the
+   library, and the book, underneath — so going back ends at home, not in a loop */
+function seedHistory(){
+  if(share||navAt()>=0||!location.hash)return;
+  const c=chapterById(chapterIdFromHash(curHash())||""),url=location.pathname+location.search;
+  const hs=["",...(c?[bookHash(BOOKS[c.book])]:[]),location.hash];
+  hs.forEach((h,i)=>history[i?"pushState":"replaceState"]({i},"",url+h));
+  navStack=hs.map(decHash);navPos=hs.length-1;
 }
 function goBack(fallback){
-  if(navStack.length>1)history.back();
-  else nav(fallback);
+  if(navPos>0)history.back();
+  else navReplace(fallback);
 }
+/* go to a page above this one: step back to it when we came through it, so
+   the way back never leads down again */
+function goUp(h){
+  const want=decHash(h),k=navPos>0?navStack.lastIndexOf(want,navPos-1):-1;
+  if(curHash()===want)route();
+  else if(k>=0)history.go(k-navPos);
+  else if(want)navReplace(h);
+  else nav(h);
+}
+function goHome(){goUp("");}
 /* depth for the slide direction: tabs 0, a book 1, the reader 2 */
 function routeDepth(h){
   if(chapterIdFromHash(h)!=null)return 2;
@@ -1612,8 +1637,9 @@ async function boot(){
   }
   // opened from the home screen with no destination: go straight back to the
   // page you were on (ui.openLast — "Open where I left off" in the tools row)
-  if(!location.hash&&!share&&ui.openLast!==false&&STANDALONE&&last&&chapterById(last.id)&&!isArchived(chapterById(last.id).book))
+  if(!location.hash&&!share&&navAt()<0&&ui.openLast!==false&&STANDALONE&&last&&chapterById(last.id)&&!isArchived(chapterById(last.id).book))
     history.replaceState(null,"",chHash(last.id));
+  seedHistory();
   route();
   registerServiceWorker();
   intakeSharedFiles();
@@ -1696,13 +1722,13 @@ function bookMenu(b){
       if(last&&chapterById(last.id)&&chapterById(last.id).book===b.id){last=null;store.set("last",last);}
       store.set("progress",progress);store.set("stats",stats);store.set("lastBook",lastByBook);renderToc(b);}},
     {icon:arch?"📤":"📦",label:arch?"Unarchive":"Archive on this device",sub:arch?"Back on the shelves":"Hidden from the shelves; nothing is deleted",fn:()=>{
-      setArchived(b.id,!arch);toast(arch?"Back on the shelf":"Archived — find it under the Archived filter");nav("");}},
+      setArchived(b.id,!arch);toast(arch?"Back on the shelf":"Archived — find it under the Archived filter");goHome();}},
   ];
   if(b.local){
     items.push({icon:"🗑",label:"Remove from device",sub:"Deletes this imported book from this browser",fn:async()=>{
       const ok=await sheet({title:`Remove “${b.title}” from this device?`,noInput:true,ok:"Remove",
         hint:"The imported book and its text are deleted from this browser. Highlights and progress are kept in case you import it again."});
-      if(!ok)return;await deleteLocalBook(b.id);setArchived(b.id,false);toast("Removed");nav("");}});
+      if(!ok)return;await deleteLocalBook(b.id);setArchived(b.id,false);toast("Removed");goHome();}});
   }else{
     items.push({icon:"🗄",label:"Archive in the repo",sub:"Moves its folder to library-archive/ — one commit, the site rebuilds",fn:()=>ghAction(b,true)});
     items.push({icon:"🗑",label:"Delete from the library",sub:"Removes its folder, audio and podcast from the repo for good",fn:()=>ghAction(b,false)});
@@ -1719,7 +1745,7 @@ async function ghAction(b,archive){
     if(!await ghRemoveBook(b,archive))return;
     setArchived(b.id,false);
     toast((archive?"Archived":"Deleted")+" — the site rebuilds in a minute or two; it is hidden here meanwhile",undefined,undefined,6000);
-    nav("");
+    goHome();
   }catch(e){
     if(e.status===401||e.status===403){ghKey="";store.set("ghToken","");}
     toast("Couldn't change the repo: "+String(e.message||e).slice(0,120),undefined,undefined,8000);
@@ -1803,6 +1829,7 @@ function renderHome(){
     <button class="icon-btn" id="homeQk" title="Quick open — jump to any book or chapter (⌘K)" aria-label="Quick open">⌘</button>
     ${ACCESS_HASH?'<button class="icon-btn" id="homeLink" title="Copy a link to the whole library (includes the key)" aria-label="Copy library link">🔗</button>':''}
     <button class="icon-btn" id="homeTheme" title="Cycle theme" aria-label="Change theme">◑</button></div></div>
+    <div id="updateBar"></div>
     <div class="searchwrap"><input type="search" class="searchbox" id="searchBox"
       placeholder="Search every book…" autocomplete="off" aria-label="Search every book"></div>
     <div class="statline">
@@ -1913,7 +1940,7 @@ function renderHome(){
   const sb=$("searchBox");
   let sT;
   sb.addEventListener("input",()=>{clearTimeout(sT);sT=setTimeout(()=>renderSearch(sb.value),120);});
-  paintOffline();paintImportBar();
+  paintOffline();paintImportBar();paintUpdate();
 }
 $("restoreFile").addEventListener("change",importData);
 $("importFile").addEventListener("change",e=>{importFiles([...e.target.files]);e.target.value="";});
@@ -2199,7 +2226,7 @@ function renderToc(b){
     <div class="toc-hero-bg" style="${coverStyle(b.title)}"></div>
     <div class="lib-top">${share
       ?`<span class="sub" style="color:var(--muted);font-size:12px">Shared from a library</span>`
-      :`<button class="icon-btn" id="tocBack" title="Library" aria-label="Back to library">‹</button>`}
+      :`<button class="icon-btn" id="tocBack" title="Library" aria-label="Back to library">‹ Library</button>`}
     <div style="display:flex;gap:8px">
       ${share?"":'<button class="icon-btn" id="tocQk" title="Quick open — jump to any book or chapter (⌘K)" aria-label="Quick open">⌘</button>'}
       ${share||b.local?"":'<button class="icon-btn" id="tocShare" title="Copy a link that shares just this book" aria-label="Share book">⤴</button>'}
@@ -2294,8 +2321,8 @@ function renderToc(b){
   const hlBtn=$("tocHl");
   if(hlBtn)hlBtn.addEventListener("click",()=>nav("#h/"+encodeURIComponent(b.id)));
   const back=$("tocBack");
-  if(back)back.addEventListener("click",()=>goBack(""));
-  if($("tocNavBack"))$("tocNavBack").addEventListener("click",()=>goBack(""));
+  if(back)back.addEventListener("click",goHome);
+  if($("tocNavBack"))$("tocNavBack").addEventListener("click",goHome);
   if($("tocListen"))$("tocListen").addEventListener("click",e=>{
     // unlock audio inside this tap (iOS), then open the chapter and start
     if(ttsUsesAudio())kokoroHold();else ttsUnlock();
@@ -2578,6 +2605,7 @@ function renderChapter(i,fromEnd){
   $("barTitle").textContent=c.title;
   const soloCh=!!(share&&share.type==="chapter");
   $("btnQk").classList.toggle("hidden",!!share);
+  $("btnHome").classList.toggle("hidden",!!share);
   $("btnShare").classList.toggle("hidden",!!b.local);
   $("btnToc").style.visibility=soloCh?"hidden":"";
   $("btnPrevCh").style.visibility=$("btnNextCh").style.visibility=soloCh?"hidden":"";
@@ -5025,7 +5053,7 @@ function next(){
   }else if(page<pageCount-1){goTo(page+1);return;}
   if(!chapterGo(1)){
     if(isShortChapter()||curPct()>=.95)markChapterFinished();
-    if(cur>=0&&!(share&&share.type==="chapter"))toast("End of book","Contents",backToToc);
+    if(cur>=0&&!(share&&share.type==="chapter"))toast("End of book","Contents",toContents);
   }
 }
 function prev(){
@@ -5036,6 +5064,7 @@ function prev(){
   chapterGo(-1);
 }
 let pendingFromEnd=false;
+function toContents(){const c=CHAPTERS[cur];if(c&&!swSolo())goUp(bookHash(bookOf(c)));}
 function backToToc(){
   if(share&&share.type==="chapter")return; // a shared chapter has no TOC to go back to
   const c=CHAPTERS[cur];
@@ -5071,7 +5100,7 @@ document.addEventListener("touchend",()=>{
   toc.style.transform=go?`translateX(${innerWidth}px)`:"";
   setTimeout(()=>{
     toc.style.transition="";toc.style.transform="";toc.classList.remove("edge-drag");
-    if(go){vtSkip=true;const h=location.hash;goBack(/^#h\//.test(h)?bookHash(BOOKS[decodeURIComponent(h).slice(3)]||{id:""}):"");}
+    if(go){vtSkip=true;const h=location.hash;if(/^#b\//.test(h))goHome();else goBack(/^#h\//.test(h)?"#b/"+h.slice(3):"");}
   },go?240:250);
 },{passive:true});
 function sheetClosed(){return $("sheet").classList.contains("hidden");}
@@ -5080,7 +5109,7 @@ function openChapterList(){
   const c=CHAPTERS[cur];if(!c||(share&&share.type==="chapter"))return;
   const b=bookOf(c);
   actionMenu(b.title,[
-    {icon:"‹",label:"Book overview",sub:"Cover, progress, highlights",fn:()=>nav(bookHash(b))},
+    {icon:"‹",label:"Book overview",sub:"Cover, progress, highlights",fn:()=>goUp(bookHash(b))},
     ...b.chapters.map(i=>{
       const ch=CHAPTERS[i],pct=chPct(ch.id),mins=Math.max(1,Math.round(ch.words/230));
       return {icon:i===cur?"▶":pct>=.95?"✓":String(ch.num),label:ch.title,
@@ -5111,6 +5140,7 @@ function reflowKeepingPct(fn){
 
 /* ================= events ================= */
 $("btnToc").addEventListener("click",backToToc);
+$("btnHome").addEventListener("click",goHome);
 $("barTitle").addEventListener("click",openChapterList);
 $("btnShare").addEventListener("click",()=>{
   const c=CHAPTERS[cur];if(!c)return;
@@ -5122,14 +5152,14 @@ $("scrim").addEventListener("click",()=>{hidePanel();aiClose();});
 $("bottomNav").addEventListener("click",e=>{
   const b=e.target.closest("[data-tab]");if(!b)return;
   const t=b.dataset.tab;
-  if(t==="lib")nav("");
+  if(t==="lib")goHome();
   else if(t==="search")nav("#search");
   else if(t==="notebook")nav("#n");
   else if(t==="stats")nav("#stats");
 });
 function openReaderMenu(){
   const items=[
-    {icon:"⌂",label:"Library",sub:"All your books",fn:()=>nav("")},
+    {icon:"⌂",label:"Library",sub:"All your books",fn:goHome},
     {icon:"☰",label:"Chapters",sub:"Jump within this book",fn:openChapterList},
     {icon:"⌘",label:"Quick open",sub:"Jump to any book or chapter",fn:qkOpen},
     {icon:"⚑",label:bookmarkHere()?"Remove bookmark":"Bookmark this page",fn:toggleBookmark},
@@ -5423,8 +5453,8 @@ $("pageArea").addEventListener("click",e=>{
   const ce=e.target.closest("[data-ce]");
   if(ce){
     const a=ce.dataset.ce;
-    if(a==="next"){if(!chapterGo(1))backToToc();}
-    else{markChapterFinished();if(a==="book")nav(bookHash(bookOf(CHAPTERS[cur])));else nav("");}
+    if(a==="next"){if(!chapterGo(1))toContents();}
+    else{markChapterFinished();if(a==="book")goUp(bookHash(bookOf(CHAPTERS[cur])));else goHome();}
     return;
   }
   if(ttsActive){
@@ -5554,7 +5584,7 @@ function swEnd(){
   if(S.mode==="scroll"){
     const x=parseFloat((pages.style.transform.match(/-?[\d.]+/)||[0])[0]);
     pages.style.transition="none";pages.style.transform="";pages.style.opacity="";
-    if(!chapterGo(dir,x)){swReset(true);if(dir>0)toast("End of book","Contents",backToToc);}
+    if(!chapterGo(dir,x)){swReset(true);if(dir>0)toast("End of book","Contents",toContents);}
     return;
   }
   // page mode: a turn inside the chapter animates from where the finger let go
@@ -5564,7 +5594,7 @@ function swEnd(){
   const x=g.dx;
   goTo(page,false);
   if(!chapterGo(dir,x)){
-    if(dir>0){if(isShortChapter()||curPct()>=.95)markChapterFinished();toast("End of book","Contents",backToToc);}
+    if(dir>0){if(isShortChapter()||curPct()>=.95)markChapterFinished();toast("End of book","Contents",toContents);}
   }
 }
 $("pageArea").addEventListener("touchend",swEnd,{passive:true});
@@ -5590,7 +5620,7 @@ document.addEventListener("keydown",e=>{
   if(reader.classList.contains("hidden")){
     if(e.key==="Escape"&&!toc.classList.contains("hidden")&&!share){
       const h=curHash();
-      if(h.startsWith("#h/"))nav("#b/"+h.slice(3));else nav("");
+      if(h.startsWith("#h/"))goBack("#b/"+encodeURIComponent(h.slice(3)));else goHome();
     }
     if(e.key==="/"&&!home.classList.contains("hidden")){
       const sb=$("searchBox");if(sb){e.preventDefault();sb.focus();}
@@ -5831,7 +5861,7 @@ function registerServiceWorker(){
   // The worker may post this before this script even ran (the page is big),
   // so listen first and drain the queued messages explicitly.
   navigator.serviceWorker.addEventListener("message",e=>{
-    if(e.data&&e.data.type==="updated")toast("New library version available","Reload",()=>location.reload(),0);
+    if(e.data&&e.data.type==="updated")checkUpdate(true);
   });
   if(navigator.serviceWorker.startMessages)navigator.serviceWorker.startMessages();
   navigator.serviceWorker.register("sw.js").then(reg=>{
@@ -5843,7 +5873,54 @@ function registerServiceWorker(){
     });
   }).catch(()=>{});
   offlineCheck().then(paintOffline);
+  checkUpdate(true);
 }
+
+/* ================= new versions =================
+   version.json holds the build id the site is serving. The page asks for it when
+   it opens, when it comes back into view (a home-screen app is resumed, not
+   reopened) and every ten minutes. A newer build is downloaded into the offline
+   copy first; then the page reloads by itself if nobody has touched it yet, or
+   the next time it is put away, and otherwise says so. */
+let updateTo="",updBusy=false,updChecked=0,shownAt=Date.now();
+async function checkUpdate(now){
+  if(!OFFLINE_OK||updBusy||updateTo||!navigator.onLine||(!now&&Date.now()-updChecked<60000))return;
+  updBusy=true;updChecked=Date.now();
+  try{
+    const r=await fetch("version.json?t="+updChecked,{cache:"no-store"}),v=r.ok?(await r.json()).build:"";
+    if(v&&v!==BUILD_ID){
+      const c=await caches.open(OFFLINE_CACHE);
+      await c.add(new Request("./index.html",{cache:"reload"}));
+      // the site's servers don't all switch at the same moment: be sure this is the new one
+      if((await (await c.match("./index.html")).text()).includes(`BUILD_ID = "${v}"`)){updateTo=v;announceUpdate();}
+    }
+  }catch(e){}
+  updBusy=false;
+}
+/* a reload now would lose something: speech, a half-typed note, an answer, a download */
+function midTask(){
+  const a=document.activeElement;
+  return ttsActive||!sheetClosed()||importBusy||!!audioSaving||!!kSave||aiBusy||aiMsgs.length>0||Object.values(aiConvos).some(x=>x.msgs.length)
+    ||!!(a&&/INPUT|TEXTAREA/.test(a.tagName)&&a.value);
+}
+function reloadOnce(){ // never twice for the same build, whatever goes wrong
+  if(sessionStorage.getItem("hkr.updated")===updateTo)return false;
+  sessionStorage.setItem("hkr.updated",updateTo);location.reload();return true;
+}
+function announceUpdate(){
+  if(lastActive<=shownAt&&!midTask()&&reloadOnce())return;
+  toast("A new version is ready","Update",()=>location.reload(),0);paintUpdate();
+}
+function paintUpdate(){
+  const el=$("updateBar");if(!el)return;
+  el.innerHTML=updateTo?`<button class="offbar ready"><span class="dot">⟳</span>New version ready — tap to update</button>`:"";
+  if(updateTo)el.firstChild.addEventListener("click",()=>location.reload());
+}
+document.addEventListener("visibilitychange",()=>{
+  if(document.visibilityState==="visible"){shownAt=Date.now();checkUpdate();}
+  else if(updateTo&&!midTask())reloadOnce();
+});
+setInterval(()=>{if(document.visibilityState==="visible")checkUpdate();},600000);
 
 /* ================= sync between devices =================
    Reading position, highlights, bookmarks, vocabulary, stats and pronunciation
@@ -6673,7 +6750,7 @@ async function importFiles(files){
   if(!IMPORT_OK){toast("This browser can't convert books itself — update it (Safari 16.4+ / Chrome 103+).");return;}
   if(importBusy){toast("Still importing the previous file…");return;}
   importBusy=true;
-  if(home.classList.contains("hidden"))nav("");
+  if(home.classList.contains("hidden"))goHome();
   let added=0,lastId=null;
   for(const f of files){
     try{
@@ -6728,7 +6805,7 @@ async function intakeSharedFiles(){
   if(!IMPORT_OK)return;
   try{
     if(new URLSearchParams(location.search).get("shared")==="1"&&"caches" in window){
-      history.replaceState(null,"",location.pathname+location.hash);
+      history.replaceState(history.state,"",location.pathname+location.hash);
       const c=await caches.open(SHARE_INBOX);
       const keys=await c.keys();
       const files=[];

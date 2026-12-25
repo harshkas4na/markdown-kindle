@@ -39,7 +39,7 @@ jobs:
 
       - name: Commit regenerated output if it changed
         run: |
-          git add index.html sw.js manifest.webmanifest
+          git add index.html sw.js manifest.webmanifest version.json
           if git diff --cached --quiet; then
             echo "index.html is up to date — nothing to commit."
           else

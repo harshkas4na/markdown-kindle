@@ -47,11 +47,12 @@ LIBRARY = os.path.join(ROOT, "library")
 OUT = os.path.join(ROOT, "index.html")
 SW_OUT = os.path.join(ROOT, "sw.js")
 MANIFEST_OUT = os.path.join(ROOT, "manifest.webmanifest")
+VERSION_OUT = os.path.join(ROOT, "version.json")
 
 # Bump this when the service worker's *logic* changes so old workers' caches are
 # discarded. Content updates do not need a bump: the worker re-validates the
 # page on every visit and tells the open page when a newer build has landed.
-OFFLINE_CACHE = "library-offline-v7"
+OFFLINE_CACHE = "library-offline-v8"
 # Studio audio has its own cache, so bumping the one above never throws away
 # audiobooks someone saved for a flight. Leave this name alone.
 AUDIO_CACHE = "library-audio-v1"
@@ -115,6 +116,8 @@ self.addEventListener("activate", e => {
       await caches.delete(k);
     }
     await self.clients.claim();
+    // pages from before version.json rely on being told
+    if (keys.some(k => k.startsWith("library-offline-") && k !== CACHE)) await notifyClients({type: "updated"});
   })());
 });
 
@@ -214,6 +217,7 @@ self.addEventListener("fetch", e => {
     return;
   }
   if (req.method !== "GET") return;
+  if (url.pathname === ROOT + "version.json") return;      // always the network's answer, never stored
 
   // only the reader itself: opening another file of the site (a podcast feed, an
   // mp3) must show that file, and must never be stored as the offline library
@@ -624,6 +628,10 @@ def build():
     # app manifest (installable "Add to Home Screen", share/file handlers).
     with open(SW_OUT, "w", encoding="utf-8") as fh:
         fh.write(SERVICE_WORKER)
+
+    # What the site is serving, small enough to ask for every time the app is opened.
+    with open(VERSION_OUT, "w", encoding="utf-8") as fh:
+        json.dump({"build": build_id}, fh)
 
     icon = "data:image/svg+xml;base64," + base64.b64encode(_ICON_SVG.encode("utf-8")).decode("ascii")
     manifest = {
