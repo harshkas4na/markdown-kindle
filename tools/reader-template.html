@@ -344,7 +344,7 @@ html[data-theme="dark"] .hc-p,html[data-theme="black"] .hc-p{background:#b35f88;
 .md mark.hl.c-g{background:color-mix(in srgb,#8fd18f 55%,transparent);}
 .md mark.hl.c-b{background:color-mix(in srgb,#8dc5f0 55%,transparent);}
 .md mark.hl.c-p{background:color-mix(in srgb,#f3a6c8 55%,transparent);}
-.md mark.hl.flash{animation:hlflash 1.4s ease;}
+.md mark.hl.flash,.md mark.found{animation:hlflash 1.4s ease;}
 @keyframes hlflash{0%,60%{box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 45%,transparent);} 100%{box-shadow:none;}}
 .hlcard .q.c-y{border-left-color:#e0b93a;} .hlcard .q.c-g{border-left-color:#5fae5f;}
 .hlcard .q.c-b{border-left-color:#4f9fd8;} .hlcard .q.c-p{border-left-color:#d8679b;}
@@ -901,7 +901,7 @@ input[type=range]{flex:1; accent-color:var(--accent); height:32px; margin:0;}
       <span style="font-size:13px;color:var(--muted);min-width:56px">Speed</span>
       <input type="range" id="ttsRateSlider" min="0.5" max="2.5" step="0.1" value="1" title="Voice speed">
       <span id="ttsRateVal" style="font-size:13px;color:var(--muted);min-width:40px;text-align:right">1.0×</span>
-      <button class="icon-btn" id="ttsSleep" title="Sleep timer — stop reading after 5 / 15 / 30 / 60 minutes">⏾</button>
+      <button class="icon-btn" id="ttsSleep" title="Sleep timer — stop reading after 5 / 15 / 30 / 60 minutes, or at the end of the chapter">⏾</button>
     </div>
     <div class="slider-row" style="margin-top:10px">
       <span style="font-size:13px;color:var(--muted);min-width:56px">Voice</span>
@@ -1302,9 +1302,9 @@ function sheet(o){
       if(e.key==="Escape")closeSheet(null);
       if(e.key==="Enter"&&(o.multiline===false||e.metaKey||e.ctrlKey)){e.preventDefault();closeSheet({value:inp.value.trim(),color});}
     });}
-    el.addEventListener("keydown",e=>e.stopPropagation());
   });
 }
+$("sheet").addEventListener("keydown",e=>{e.stopPropagation();if(e.key==="Escape")closeSheet(null);});
 function closeSheet(result){
   const el=$("sheet");
   if(el.classList.contains("hidden")&&!sheetResolve)return;
@@ -1766,7 +1766,7 @@ function renderHome(){
   if(!["all","reading","unread","finished","archived"].includes(filter)||(filter==="archived"&&!nArch))filter="all";
   const pass=b=>!isGone(b.id)&&(filter==="archived"?isArchived(b.id):!isArchived(b.id)&&(filter==="all"||bookState(b)===filter));
   let h=`<div class="home-head"><div><h1>Library</h1>
-    <p class="sub">${nBooks} books · ${CHAPTERS.length} chapters</p></div>
+    <p class="sub">${nBooks} books · ${live.reduce((n,b)=>n+b.chapters.length,0)} chapters</p></div>
     <div class="acts" style="display:flex;gap:8px;">
     <button class="icon-btn" id="homeQk" title="Quick open — jump to any book or chapter (⌘K)" aria-label="Quick open">⌘</button>
     ${ACCESS_HASH?'<button class="icon-btn" id="homeLink" title="Copy a link to the whole library (includes the key)" aria-label="Copy library link">🔗</button>':''}
@@ -1854,7 +1854,7 @@ function renderHome(){
   $("homeQk").addEventListener("click",qkOpen);
   $("homeStats").addEventListener("click",()=>nav("#stats"));
   if($("homeLink"))$("homeLink").addEventListener("click",()=>copyShare("",$("homeLink")));
-  if($("btnVocab"))$("btnVocab").addEventListener("click",()=>nav("#n"));
+  if($("btnVocab"))$("btnVocab").addEventListener("click",()=>{notebookTab="words";nav("#n");});
   if($("hideInstall"))$("hideInstall").addEventListener("click",()=>{ui.hideInstall=true;store.set("ui",ui);renderHome();});
   if($("hideImportTip"))$("hideImportTip").addEventListener("click",()=>{ui.hideImportTip=true;store.set("ui",ui);renderHome();});
   $("btnExport").addEventListener("click",exportData);
@@ -1896,9 +1896,11 @@ function plainOf(c){
   return c._plain;
 }
 function searchChapters(q){
-  const toks=[...new Set(q.toLowerCase().split(/\s+/).filter(Boolean))];
+  const phrase=q.toLowerCase().trim().replace(/\s+/g," ");
+  const toks=[...new Set(phrase.split(" ").filter(Boolean))];
   const results=[];
   for(const c of CHAPTERS){
+    if(isGone(c.book))continue;
     plainOf(c);
     const tl=c.title.toLowerCase();
     let score=0,first=-1,ok=true;
@@ -1914,41 +1916,66 @@ function searchChapters(q){
       }
     }
     if(!ok)continue;
+    // the words next to each other, as typed, beat the same words scattered about
+    if(toks.length>1){
+      const at=c._plainLc.indexOf(phrase);
+      if(at>=0){first=at;score+=60;}
+      if(tl.includes(phrase))score+=40;
+    }
     let snip="";
     if(first>=0){
       const s=Math.max(0,first-60),e=Math.min(c._plain.length,first+toks[0].length+110);
       snip=(s>0?"…":"")+c._plain.slice(s,e)+(e<c._plain.length?"…":"");
     }
-    results.push({c,snip,score});
+    results.push({c,snip,score,at:first});
   }
   results.sort((a,b)=>b.score-a.score);
   const rx=new RegExp(toks.map(t=>t.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).join("|"),"gi");
   return {toks,rx,results};
 }
 function searchResultsHtml(q,res){
-  const hi=s=>esc(s).replace(res.rx,m=>`<mark>${m}</mark>`);
+  // mark first, escape after: matching inside escaped text would hit the "amp" of &amp;
+  const hi=s=>{let h="",i=0;for(const m of s.matchAll(res.rx)){h+=esc(s.slice(i,m.index))+`<mark>${esc(m[0])}</mark>`;i=m.index+m[0].length;}
+    return h+esc(s.slice(i));};
   let h=`<p class="snone">${res.results.length?res.results.length+" matching chapter"+(res.results.length>1?"s":""):"No matches for “"+esc(q)+"”"}</p>`;
   res.results.slice(0,60).forEach(r=>{
     const b=BOOKS[r.c.book];
-    h+=`<button class="sres" data-ch="${esc(r.c.id)}">
+    h+=`<button class="sres" data-ch="${esc(r.c.id)}" data-at="${r.at}">
       <div class="b">${esc(b.title)}</div>
       <div class="t">${hi(r.c.title)}</div>
       ${r.snip?`<div class="s">${hi(r.snip)}</div>`:""}</button>`;
   });
   return h;
 }
+let pendingFind=null; // {ch, text} — passage to show once the chapter has rendered
+/* put the passage a search found on screen and flash it */
+function showPassage(text){
+  // the plain-text copy and the page can differ (a table, a footnote): try the
+  // whole passage, then shorter and shorter starts of it
+  const w=text.split(" ");
+  for(const n of [12,6,3,1]){
+    const marks=wrapText(content,w.slice(0,n).join(" "),()=>{
+      const m=document.createElement("mark");m.className="found flash";return m;},0,NOT_WORDS);
+    if(marks.length){jumpToElement(marks[0]);return;}
+  }
+}
 function wireSearchResults(box){
-  box.querySelectorAll("[data-ch]").forEach(el=>el.addEventListener("click",
-    ()=>nav("#c/"+encodeURIComponent(el.dataset.ch))));
+  box.querySelectorAll("[data-ch]").forEach(el=>el.addEventListener("click",()=>{
+    const c=chapterById(el.dataset.ch),at=+el.dataset.at;
+    pendingFind=at>=0?{ch:c.id,text:plainOf(c).slice(at,at+160)}:null;
+    nav("#c/"+encodeURIComponent(c.id));
+  }));
 }
 function renderSearch(q){
   const box=$("sresults"),shelves=$("shelves");
+  if(!box)return;
   q=q.trim();
   if(q.length<2){box.classList.add("hidden");shelves.classList.remove("hidden");box.innerHTML="";return;}
   box.innerHTML=searchResultsHtml(q,searchChapters(q));
   box.classList.remove("hidden");shelves.classList.add("hidden");
   wireSearchResults(box);
 }
+let searchQ="";   // kept, so coming back from a result shows the same list
 function renderSearchPage(){
   toc.innerHTML=`<div class="page-head"><div><h1>Search</h1>
       <p class="sub">Every book, every chapter</p></div>
@@ -1960,17 +1987,16 @@ function renderSearchPage(){
     <div id="pageSearchResults"><p class="snone">Type at least two characters. Results show the matching passage and its book.</p></div>`;
   const box=$("pageSearchResults"),inp=$("pageSearchBox");
   let t;
-  inp.addEventListener("input",()=>{
-    clearTimeout(t);
-    t=setTimeout(()=>{
-      const q=inp.value.trim();
+  const run=()=>{
+      const q=searchQ=inp.value.trim();
       if(q.length<2){box.innerHTML=`<p class="snone">Type at least two characters. Results show the matching passage and its book.</p>`;return;}
       box.innerHTML=searchResultsHtml(q,searchChapters(q));
       wireSearchResults(box);
-    },110);
-  });
+  };
+  inp.addEventListener("input",()=>{clearTimeout(t);t=setTimeout(run,110);});
+  if(searchQ){inp.value=searchQ;run();}
   $("spQk").addEventListener("click",qkOpen);
-  setTimeout(()=>inp.focus(),80);
+  if(!searchQ)setTimeout(()=>inp.focus(),80);   // with results on screen, don't cover them with the keyboard
 }
 
 /* ================= notebook (all highlights / bookmarks / words) ================= */
@@ -2001,7 +2027,7 @@ function renderNotebookPage(){
             <div class="meta"><span>${esc(c.title)}${hl.t?" · "+new Date(hl.t).toLocaleDateString():""}</span><span class="del" data-nbdel="1">Delete</span></div></button>`;
         });
       });
-      if(body)h+=`<div class="section-h">${esc(b.title)} <span class="cnt">${b.author||""}</span></div>${body}`;
+      if(body)h+=`<div class="section-h">${esc(b.title)} <span class="cnt">${esc(b.author||"")}</span></div>${body}`;
     }));
   }else if(tab==="bookmarks"){
     if(!bmCount)h+=`<div class="nb-empty"><b>No bookmarks yet</b>Tap the flag while reading to mark a page. Bookmarks survive across devices in your backup.</div>`;
@@ -2037,7 +2063,7 @@ function renderNotebookPage(){
       highlights[ch].splice(j,1);if(!highlights[ch].length)delete highlights[ch];
       store.set("highlights",highlights);renderNotebookPage();return;
     }
-    pendingHl={ch,text:(highlights[ch][j]||{}).text};nav("#c/"+encodeURIComponent(ch));
+    pendingHl={ch,i:j};nav("#c/"+encodeURIComponent(ch));
   }));
   toc.querySelectorAll("[data-nbbkm]").forEach(el=>el.addEventListener("click",async e=>{
     const idx=+el.dataset.nbbkm,m=bookmarks[idx];
@@ -2054,7 +2080,7 @@ function renderNotebookPage(){
 }
 
 /* ================= backup / restore ================= */
-const DATA_KEYS=["settings","progress","last","lastBook","highlights","hlColor","bookmarks","ttsDict","vocab","stats","ui","ai"];
+const DATA_KEYS=["settings","progress","last","lastBook","highlights","hlColor","bookmarks","ttsDict","ttsLast","vocab","stats","ui","ai"];
 function downloadBlob(blob,name){
   const a=document.createElement("a");
   a.href=URL.createObjectURL(blob);a.download=name;a.click();
@@ -2089,6 +2115,7 @@ function importData(e){
       const ok=await sheet({title:"Restore this backup?",noInput:true,ok:"Restore",
         hint:`From ${esc((obj.exported||"").slice(0,10))}. It replaces your current progress, highlights, bookmarks and vocabulary${nLocal?` and adds ${nLocal} imported book${nLocal>1?"s":""}`:""}.`});
       if(!ok)return;
+      if(obj.data.ui)delete obj.data.ui.ghToken; // older backups carried it
       DATA_KEYS.forEach(k=>{if(obj.data[k]!=null)store.set(k,obj.data[k]);});
       S=Object.assign(S,obj.data.settings||{});
       reloadState();
@@ -2249,7 +2276,7 @@ function renderStatsPage(){
   const streak=readingStreak();
   let best=0,run=0,prevD=null;
   keys.forEach(k=>{const d=new Date(k+"T00:00:00");
-    run=(prevD&&(d-prevD)/864e5===1&&days[k]>0)?run+1:(days[k]>0?1:0);best=Math.max(best,run);prevD=d;});
+    run=(prevD&&Math.round((d-prevD)/864e5)===1&&days[k]>0)?run+1:(days[k]>0?1:0);best=Math.max(best,run);prevD=d;});
   // last 26 weeks, GitHub-style, columns = weeks, rows = Mon..Sun
   const today=new Date();today.setHours(0,0,0,0);
   const start=new Date(today);start.setDate(start.getDate()-(26*7-1)-((start.getDay()+6)%7));
@@ -2305,7 +2332,8 @@ function renderStatsPage(){
       placeholder:"Minutes per day",hint:"Between 1 and 240 minutes. Today's ring fills as you read.",
       ok:"Save goal"});
     if(!r||r.value==null)return;
-    const n=Math.max(1,Math.min(240,parseInt(r.value,10)||0));
+    if(!(parseInt(r.value,10)>0)){toast("Type a number of minutes");return;}
+    const n=Math.min(240,parseInt(r.value,10));
     stats.goalMin=n;store.set("stats",stats);renderStatsPage();
     toast(`Daily goal set to ${n} min`);
   });
@@ -2314,6 +2342,7 @@ function renderStatsPage(){
 /* ================= vocabulary book ================= */
 let vocabReview=null; // {order:[idx…], i, shown}
 function renderVocabPage(){
+  if(vocabReview&&!vocab[vocabReview.order[vocabReview.i]])vocabReview=null; // the list changed underneath
   let h=`<div class="lib-top"><button class="icon-btn" id="vBack" title="Back">‹</button>
     <div style="display:flex;gap:8px">
       ${vocab.length?`<button class="icon-btn" id="vExport" title="Download as CSV (word, meaning) — imports into Anki">⬇</button>`:""}
@@ -2360,7 +2389,7 @@ function renderVocabPage(){
     const csv=vocab.map(v=>`"${v.w.replace(/"/g,'""')}","${v.def.replace(/"/g,'""').replace(/\n+/g," ")}"`).join("\n");
     downloadBlob(new Blob([csv],{type:"text/csv"}),"vocabulary.csv");
   });
-  $("vBack").addEventListener("click",()=>nav(""));
+  $("vBack").addEventListener("click",()=>{vocabReview=null;goBack("#n");});
   $("vTheme").addEventListener("click",()=>{cycleTheme();});
 }
 
@@ -2379,7 +2408,7 @@ function exportHighlightsMd(b){
   });
   downloadBlob(new Blob([md],{type:"text/markdown"}),(b.title.replace(/[^\w\- ]+/g,"").trim()||"book")+" - highlights.md");
 }
-let pendingHl=null; // {ch, text} — highlight to scroll to after the chapter renders
+let pendingHl=null; // {ch, i: index in highlights[ch]} — highlight to scroll to after the chapter renders
 function renderHighlightsPage(b){
   let h=`<div class="lib-top"><button class="icon-btn" id="hlBack" title="Back">‹</button>
     <div style="display:flex;gap:8px">
@@ -2412,10 +2441,10 @@ function renderHighlightsPage(b){
       store.set("highlights",highlights);
       renderHighlightsPage(b);return;
     }
-    pendingHl={ch,text:(highlights[ch][j]||{}).text};
+    pendingHl={ch,i:j};
     nav("#c/"+encodeURIComponent(ch));
   }));
-  $("hlBack").addEventListener("click",()=>nav(bookHash(b)));
+  $("hlBack").addEventListener("click",()=>goBack(bookHash(b)));
   $("hlExport").addEventListener("click",()=>exportHighlightsMd(b));
   $("hlTheme").addEventListener("click",()=>{cycleTheme();});
 }
@@ -2482,9 +2511,11 @@ function renderChapter(i,fromEnd){
       if(el)jumpToElement(el);
       return;
     }
-    const f=href.split("#")[0].split("/").pop();
-    // resolve within the same book first, then anywhere in the library
-    let j=b.chapters.find(k=>CHAPTERS[k].file===f);
+    // the exact file it points at, else that file name in this book, then anywhere
+    const f=pathJoin("",href).split("/").pop();
+    let j=chapterIndex(pathJoin(c.id,href));
+    if(j>=0&&share&&CHAPTERS[j].book!==c.book)j=-1;
+    if(j<0)j=b.chapters.find(k=>CHAPTERS[k].file===f);
     if(j===undefined&&!share)j=CHAPTERS.findIndex(x=>x.file===f); // share mode never leaves the book
     if(j>=0)nav(chapterHash(CHAPTERS[j]));
   }));
@@ -2521,10 +2552,11 @@ function renderChapter(i,fromEnd){
     if(pendingListen){pendingListen=false;ttsOpen(true);}
     maybeShowTapHint();
     if(pendingHl&&pendingHl.ch===c.id){
-      const m=[...content.querySelectorAll("mark.hl")].find(x=>x.textContent&&pendingHl.text&&pendingHl.text.startsWith(x.textContent.slice(0,40)));
+      const m=content.querySelector(`mark.hl[data-hl="${pendingHl.i}"]`);
       pendingHl=null;
       if(m){jumpToElement(m);m.classList.add("flash");}
     }
+    if(pendingFind){const f=pendingFind;pendingFind=null;if(f.ch===c.id)showPassage(f.text);}
     if(ttsActive&&!ttsResumeAfterRender){ // same-chapter re-render while listening
       ttsBuildWords();
       if(ttsWords.length)ttsSetWord(Math.min(ttsIdx,ttsWords.length-1));
@@ -2537,9 +2569,16 @@ function renderChapter(i,fromEnd){
     }
   });
 }
+/* the page / scroll offset an element is on. Measured from the content box, not
+   with offsetLeft: inside a table that is relative to the cell */
+function pageOf(el){
+  const q=el.getClientRects()[0]||el.getBoundingClientRect();
+  return Math.max(0,Math.floor((q.left-content.getBoundingClientRect().left+1)/step()));
+}
+function topOf(el){return pages.scrollTop+el.getBoundingClientRect().top-pages.getBoundingClientRect().top;}
 function jumpToElement(el){
-  if(S.mode==="scroll")pages.scrollTo({top:Math.max(0,el.offsetTop-16)});
-  else goTo(Math.floor(el.offsetLeft/step()),false);
+  if(S.mode==="scroll")pages.scrollTo({top:Math.max(0,topOf(el)-16)});
+  else goTo(pageOf(el),false);
   saveProgress();updateStatus();
 }
 
@@ -2566,6 +2605,7 @@ const TTS_EXPAND={"e.g":"for example","i.e":"that is","etc":"et cetera","vs":"ve
 const TTS_SAY_AS_WORD=new Set(["NASA","JSON","YAML","REST","RAM","ROM","LASER","RADAR","SIM","CRUD","AJAX","DAO","NATO",
   "SQL","AWS","GPU","CPU","API","URL","HTML","CSS","PDF","GIF","JPEG","LLM","RAG","MEV","AMM","DEFI","NFT","ZK","OK","UX","UI","IO"]);
 const TTS_SPELL=new Set(["SQL","AWS","GPU","CPU","API","URL","HTML","CSS","PDF","LLM","MEV","AMM","NFT","ZK","UX","UI","IO"]); // say-as-letters even though common
+const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k); // a plain o["constructor"] is a function
 function ttsSpokenWord(w){
   if(w==="&")return "and";
   if(/^(https?:\/\/|www\.)\S+$/i.test(w))return "link";                        // don't spell out URLs
@@ -2575,8 +2615,8 @@ function ttsSpokenWord(w){
   const pre=m[1],core=m[2],suf=m[3];
   if(!core)return w;
   const lc=core.toLowerCase();
-  if(ttsDict[lc])return pre+ttsDict[lc]+suf;
-  if(TTS_EXPAND[lc])return pre+TTS_EXPAND[lc]+suf;
+  if(own(ttsDict,lc))return pre+ttsDict[lc]+suf;
+  if(own(TTS_EXPAND,lc))return pre+TTS_EXPAND[lc]+suf;
   let am=core.match(/^([A-Z]{2,6})(s)?$/);              // UHI -> "U H I"
   if(am&&(TTS_SPELL.has(am[1])||!TTS_SAY_AS_WORD.has(am[1])))
     return pre+am[1].split("").join(" ")+(am[2]?" s":"")+suf;
@@ -2660,7 +2700,7 @@ function ttsLoadVoices(){
       const groups=new Map();
       list.forEach(v=>{const k=v.lang.slice(0,2).toLowerCase();if(!groups.has(k))groups.set(k,[]);groups.get(k).push(v);});
       groups.forEach((vs,k)=>{
-        const label="This "+(LANG_NAMES[k]||k.toUpperCase())+" device";
+        const label="This device — "+(LANG_NAMES[k]||k.toUpperCase());
         const opts=vs.map(v=>`<option value="${esc(v.name)}">${esc(v.name.replace(/^Microsoft |^Google /,""))}${/^en/i.test(v.lang)?"":" ("+esc(v.lang)+")"}${v.localService?"":" ☁"}</option>`).join("");
         h+=`<optgroup label="${esc(label)}">${opts}</optgroup>`;
       });
@@ -2798,7 +2838,11 @@ function kokoroEnsure(){
         else if(m.id==null)rej(new Error(m.message||"Kokoro failed to start"));
       }
     };
-    kWorker.onerror=ev=>{rej(new Error(ev.message||"Kokoro failed to start"));};
+    kWorker.onerror=ev=>{
+      const err=new Error(ev.message||"Kokoro failed to start");
+      rej(err);kWait.forEach(w=>w.rej(err));kWait.clear(); // nobody should wait for a worker that died
+      kLoaded=null;kWorker=null;kReady=false;
+    };
     kWorker.postMessage({cmd:"load"});
   });
   kLoaded.catch(()=>{kLoaded=null;kWorker=null;kReady=false;});
@@ -3496,7 +3540,7 @@ function ttsBuildWords(){
   ttsWords=T.spans;ttsBreaks=T.breaks;
   ttsT={texts:T.texts,breaks:T.breaks,quote:T.quote};
   ttsPlan=ttsMakePlan(ttsT);
-  ttsWordsFor=cur;
+  ttsWordsFor=cur;ttsSentCur=[-1,-1];
   $("ttsSeek").max=Math.max(0,ttsWords.length-1);
   paintSave();
 }
@@ -3537,7 +3581,7 @@ function ttsFirstVisibleWord(){
     const k=ttsWords.findIndex(w=>w.getBoundingClientRect().bottom>=top);
     return k<0?0:k;
   }
-  const st=step(),k=ttsWords.findIndex(w=>Math.floor(w.offsetLeft/st)>=page);
+  const k=ttsWords.findIndex(w=>pageOf(w)>=page);
   return k<0?0:k;
 }
 let ttsLastScroll=0;
@@ -3568,7 +3612,7 @@ function ttsSetWord(i){
   if(S.mode==="scroll"){
     ttsAutoScroll(el);
   }else{
-    const p=Math.floor(el.offsetLeft/step());
+    const p=pageOf(el);
     if(p!==page)goTo(p,true);
   }
 }
@@ -3640,6 +3684,10 @@ function ttsSpeakFrom(i){
 }
 function ttsChapterEnded(){
   markChapterFinished();
+  if(ttsSleepMin<0){ // "stop at the end of this chapter"; the next play goes on to the next one
+    ttsSleepClear();kEpoch++;kokoroStopAudio();keepAliveStop();kokoroPausedMid=false;
+    ttsMarkListened();ttsSpeaking=false;paintTtsPlay();return;
+  }
   const j=siblingChapter(1);
   if(j!==null){
     ttsAutoNav=true;ttsResumeAfterRender=true;ttsIdx=0;
@@ -3725,14 +3773,22 @@ function ttsOpen(autoplay,fromStart){
   if("mediaSession" in navigator){
     try{
       const c=CHAPTERS[cur],b=c?bookOf(c):null;
-      if(c)navigator.mediaSession.metadata=new MediaMetadata({title:c.title,artist:b?b.title:"",album:"Library"});
+      if(c)navigator.mediaSession.metadata=new MediaMetadata({title:c.title,artist:b?b.title:"",album:"Library",
+        artwork:[{src:b&&b.cover?b.cover:"icons/icon-512.png",sizes:"512x512"}]});
+      if(navigator.mediaSession.setPositionState)navigator.mediaSession.setPositionState();
       navigator.mediaSession.setActionHandler("play",()=>{if(!ttsSpeaking)ttsPlay();});
       navigator.mediaSession.setActionHandler("pause",()=>{if(ttsSpeaking)ttsPause();});
       navigator.mediaSession.setActionHandler("stop",ttsClose);
       navigator.mediaSession.setActionHandler("nexttrack",()=>ttsSentence(1));
       navigator.mediaSession.setActionHandler("previoustrack",()=>ttsSentence(-1));
       try{navigator.mediaSession.setActionHandler("seekforward",()=>ttsSentence(1));
-          navigator.mediaSession.setActionHandler("seekbackward",()=>ttsSentence(-1));}catch(e){}
+          navigator.mediaSession.setActionHandler("seekbackward",()=>ttsSentence(-1));
+          // dragging the lock-screen bar: only studio audio is one long file
+          navigator.mediaSession.setActionHandler("seekto",ttsUsesStudio()?d=>{
+            const a=$("ttsAudio");
+            if(a.dataset.kind!=="studio"||d.seekTime==null)return;
+            studioMap(cur).then(m=>{if(m)ttsSeekTo(studioWordAt(m,d.seekTime));}).catch(()=>{});
+          }:null);}catch(e){}
     }catch(e){}
   }
   if(fresh){
@@ -3744,7 +3800,7 @@ function ttsOpen(autoplay,fromStart){
     };
     // chapter auto-advance must speak in the same turn as onend when possible
     if(fromStart)start();
-    else requestAnimationFrame(start);
+    else soon(start);
   }else if(autoplay)ttsPlay();
 }
 function ttsClose(){
@@ -3823,7 +3879,7 @@ function ttsKeepSentence(){
   if(text.length<2)return;
   const c=CHAPTERS[cur];
   if((highlights[c.id]||[]).some(h=>h.text===text)){toast("Already highlighted");return;}
-  saveHighlight(text,undefined,"y");
+  saveHighlight(text,undefined,"y",occurrenceAt(text,ttsWords[ttsSentenceRange(ttsIdx)[0]],0));
   toast("Sentence saved to highlights");
 }
 function ttsSeekTo(i){
@@ -4027,51 +4083,60 @@ async function ttsCommand(){
 }
 
 /* ================= highlights (marking + popup) ================= */
-function normWithMap(s){
-  // whitespace-collapsed copy of s plus a map from collapsed index -> raw index
-  let out="",map=[],ws=false;
-  for(let i=0;i<s.length;i++){
-    const c=s[i];
-    if(/\s/.test(c)){if(!ws&&out){out+=" ";map.push(i);}ws=true;}
-    else{out+=c;map.push(i);ws=false;}
-  }
+/* s without the characters in `drop`, plus each kept character's index in s.
+   Text is compared with all white space removed, because a selection and the
+   page disagree about it: a selection has line breaks between list items and
+   paragraphs that the page's own text nodes don't. */
+const GAPS=/\s/, NOT_WORDS=/[^\p{L}\p{N}]/u;
+function squash(s,drop=GAPS){
+  let out="";const map=[];
+  for(let i=0;i<s.length;i++)if(!drop.test(s[i])){out+=s[i];map.push(i);}
   return {out,map};
 }
-function markText(root,text,attrs){
-  // wrap the first occurrence of `text` (whitespace-tolerant) in <mark class=hl>
-  if(!text)return false;
+/* find the (n+1)th occurrence of `text` under root and wrap it with mk() marks */
+function wrapText(root,text,mk,n=0,drop=GAPS){
   const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,null);
-  const recs=[];let full="",n;
-  while(n=walker.nextNode()){recs.push({node:n,start:full.length});full+=n.nodeValue;}
-  let idx=full.indexOf(text),len=text.length;
-  if(idx<0){
-    const nf=normWithMap(full),nt=text.trim().replace(/\s+/g," ");
-    const ni=nf.out.indexOf(nt);
-    if(ni<0)return false;
-    idx=nf.map[ni];len=nf.map[ni+nt.length-1]+1-idx;
-  }
-  const end=idx+len;
-  // collect target slices first: surroundContents splits nodes as we go
-  const slices=[];
-  for(const rec of recs){
-    const ns=rec.start,ne=ns+rec.node.nodeValue.length;
-    if(ne<=idx||ns>=end)continue;
-    slices.push({node:rec.node,s:Math.max(idx,ns)-ns,e:Math.min(end,ne)-ns});
-  }
-  for(const sl of slices){
-    if(sl.e<=sl.s)continue;
-    const range=document.createRange();
-    range.setStart(sl.node,sl.s);range.setEnd(sl.node,sl.e);
+  const recs=[];let full="",node;
+  while(node=walker.nextNode()){
+    if(node.parentElement&&node.parentElement.closest(".ch-end"))continue; // the "up next" card isn't the book
+    recs.push({node,start:full.length});full+=node.nodeValue;}
+  let F=squash(full,drop),t=squash(text,drop).out;
+  if(drop===NOT_WORDS){F.out=F.out.toLowerCase();t=t.toLowerCase();}
+  if(!t)return [];
+  let p=F.out.indexOf(t);
+  for(let q=p;n>0&&q>=0;n--){q=F.out.indexOf(t,q+1);if(q>=0)p=q;} // the text changed: the last one there is
+  if(p<0)return [];
+  const from=F.map[p],end=F.map[p+t.length-1]+1,marks=[];
+  // slices first: wrapping splits the nodes as we go
+  recs.map(rec=>({node:rec.node,s:Math.max(from-rec.start,0),e:Math.min(end-rec.start,rec.node.nodeValue.length)}))
+    .filter(x=>x.e>x.s&&x.node.nodeValue.slice(x.s,x.e).trim()).forEach(x=>{
+      const range=document.createRange();range.setStart(x.node,x.s);range.setEnd(x.node,x.e);
+      const m=mk();
+      try{range.surroundContents(m);marks.push(m);}catch(e){}
+    });
+  return marks;
+}
+/* how many times `text` occurs in the chapter before this point — so a
+   highlight on the third "liquidity" isn't drawn on the first one */
+function occurrenceAt(text,node,offset){
+  const pre=document.createRange();pre.selectNodeContents(content);
+  try{pre.setEnd(node,offset);}catch(e){return 0;}
+  const at=squash(pre.toString()).out.length,hay=squash(content.textContent).out,t=squash(text).out;
+  let n=0;
+  for(let p=t?hay.indexOf(t):-1;p>=0&&p<at;p=hay.indexOf(t,p+1))n++;
+  return n;
+}
+function markText(root,text,attrs){
+  return wrapText(root,text,()=>{
     const mark=document.createElement("mark");
     mark.className="hl c-"+(attrs.color||"y")+(attrs.note?" noted":"");
     mark.dataset.hl=attrs.i;
     if(attrs.note)mark.title=attrs.note;
-    try{range.surroundContents(mark);}catch(e){}
-  }
-  return true;
+    return mark;
+  },attrs.n).length>0;
 }
 function applyHighlights(chId){
-  (highlights[chId]||[]).forEach((hl,i)=>markText(content,hl.text,{i,note:hl.note,color:hl.c}));
+  (highlights[chId]||[]).forEach((hl,i)=>markText(content,hl.text,{i,note:hl.note,color:hl.c,n:hl.n}));
 }
 const hlPop=$("hlPop");
 function hideHlPop(){hlPop.classList.add("hidden");hlPop.innerHTML="";}
@@ -4091,16 +4156,17 @@ function showHlPop(x,y,buttons){
   hlPop.style.top=Math.max(8,(y-r.height-12<8?y+18:y-r.height-12))+"px";
 }
 let lastHlColor=store.get("hlColor","y");
-function saveHighlight(text,note,color){
+function saveHighlight(text,note,color,n){
   const c=CHAPTERS[cur];if(!c)return;
   color=color||lastHlColor||"y";
   const hl={text,t:Date.now()};
   if(note)hl.note=note;
   if(color!=="y")hl.c=color;
+  if(n)hl.n=n;             // which occurrence of the text, when it isn't the first
   (highlights[c.id]=highlights[c.id]||[]).push(hl);
   store.set("highlights",highlights);
   lastHlColor=color;store.set("hlColor",color);
-  markText(content,text,{i:highlights[c.id].length-1,note,color});
+  markText(content,text,{i:highlights[c.id].length-1,note,color,n});
   const sel=window.getSelection();if(sel)sel.removeAllRanges();
 }
 /* note editor (bottom sheet) shared by new highlights and existing marks */
@@ -4119,17 +4185,18 @@ function removeHighlight(chId,i){
 function highlightSelection(withNote){
   const s=selectionInContent();
   if(!s){toast("Select some text first");return;}
-  if(!withNote){saveHighlight(s.text);return;}
-  editNoteSheet(null,s.text).then(r=>{if(r)saveHighlight(s.text,r.value||undefined,r.color);});
+  if(!withNote){saveHighlight(s.text,undefined,undefined,s.n);return;}
+  editNoteSheet(null,s.text).then(r=>{if(r)saveHighlight(s.text,r.value||undefined,r.color,s.n);});
 }
 function selectionInContent(){
   const sel=window.getSelection();
   if(!sel||sel.isCollapsed)return null;
   const t=sel.toString().trim();
-  if(t.length<2||t.length>1200)return null;
+  if(t.length<2||t.length>6000)return null;
   const node=sel.anchorNode;
   if(!node||!content.contains(node.nodeType===3?node.parentNode:node))return null;
-  return {sel,text:t};
+  const rg=sel.getRangeAt(0);
+  return {sel,text:t,n:occurrenceAt(t,rg.startContainer,rg.startOffset)};
 }
 function maybeShowSelectionPop(){
   if(reader.classList.contains("hidden"))return;
@@ -4139,8 +4206,8 @@ function maybeShowSelectionPop(){
   const rect=s.sel.getRangeAt(0).getBoundingClientRect();
   const ctx=selectionContext()||aiLastCtx;
   const btns=[
-    ["✎ Highlight",()=>saveHighlight(s.text)],
-    ["＋ Note",()=>editNoteSheet(null,s.text).then(r=>{if(r)saveHighlight(s.text,r.value||undefined,r.color);})],
+    ["✎ Highlight",()=>saveHighlight(s.text,undefined,undefined,s.n)],
+    ["＋ Note",()=>editNoteSheet(null,s.text).then(r=>{if(r)saveHighlight(s.text,r.value||undefined,r.color,s.n);})],
     ["✦ Ask",()=>aiOpen(ctx)],
     ["Aa Meaning",()=>aiDefine(ctx)],
   ];
@@ -4291,6 +4358,9 @@ let aiBusy=false, aiRenderQueued=false;
 let aiVocabPending=null;    // word being defined via D — logged to vocab on success
 const aiConvos={};          // chapterId -> {ctx, msgs}: conversations survive chapter switches
 
+/* tapping ✦ drops the selection first, so the last one still counts — for a
+   moment; a minute later the question is about the chapter again */
+function aiRecentCtx(){return aiLastCtx&&Date.now()-(aiLastCtx.t||0)<30000?aiLastCtx:null;}
 function selectionContext(){
   const s=selectionInContent();
   if(!s)return null;
@@ -4300,7 +4370,7 @@ function selectionContext(){
   let para=blk?blk.textContent.replace(/\s+/g," ").trim():"";
   if(para.length>1200)para=para.slice(0,1200)+"…";
   if(para===s.text)para="";
-  return {text:s.text,para};
+  return {text:s.text,para,n:s.n,t:Date.now()};
 }
 function aiChapterExcerpts(q){
   // keyword-score the question against the other chapters of this book and
@@ -4326,6 +4396,12 @@ function aiChapterExcerpts(q){
     return `From the chapter "${ch.title}" in the same book:\n"""${(st>0?"…":"")+body.slice(st,en)+(en<body.length?"…":"")}"""`;
   }).join("\n");
 }
+/* the chapter for the prompt: whole when it fits (most do), else both ends of it */
+const AI_CHAPTER_CHARS=20000;
+function aiChapterText(c){
+  const t=c.md.replace(/\(data:[^)]*\)/g,"()"),n=AI_CHAPTER_CHARS;   // imported books carry pictures inline
+  return t.length<=n?t:t.slice(0,n*.65)+"\n[…]\n"+t.slice(-n*.35);
+}
 function aiSystemPrompt(q){
   const c=CHAPTERS[cur],b=c?bookOf(c):null;
   let p="You are a friendly reading companion built into an e-book reader. Keep answers short and clear (2–6 sentences unless asked for more). For word meanings, give the meaning as used in this context first, then the general sense.";
@@ -4342,7 +4418,7 @@ function aiSystemPrompt(q){
     p+=`\nThey selected this passage:\n"""${aiCtx.text}"""`;
     if(aiCtx.para)p+=`\nIt appears in this paragraph:\n"""${aiCtx.para}"""`;
   }else if(c){
-    p+=`\nNo specific passage is selected — their questions are about the chapter. Chapter text (may be truncated):\n"""${c.md.slice(0,6000)}"""`;
+    p+=`\nNo specific passage is selected — their questions are about the chapter. Chapter text${c.md.length>AI_CHAPTER_CHARS?" (its beginning and its end; the middle is left out)":""}:\n"""${aiChapterText(c)}"""`;
   }
   if(q){
     const ex=aiChapterExcerpts(q);
@@ -4518,11 +4594,12 @@ async function dictLookup(word){
   // 3) Wikipedia summary — names, places, concepts
   if(!out){j=await tryJson("https://en.wikipedia.org/api/rest_v1/page/summary/"+encodeURIComponent(word.trim()),5000);
     if(j&&j.extract&&j.type!=="disambiguation")out={word:j.title,phonetic:"",body:j.extract.split(/(?<=\.)\s/).slice(0,3).join(" "),src:"Wikipedia"};}
-  dictCache.set(w,out);
+  if(out)dictCache.set(w,out);   // a miss may just mean we were offline
   return out;
 }
 function aiDefine(ctx){
   if(!ctx||!ctx.text){aiOpen(ctx);return;}
+  if(aiBusy){toast("Still answering the last question…");return;}
   const text=ctx.text.trim();
   const short=text.length>80?text.slice(0,80)+"…":text;
   const q=`What does “${short}” mean here? Give a short, dictionary-style answer.`;
@@ -4562,13 +4639,22 @@ function aiDefine(ctx){
    to restart the answer somewhere else. */
 async function aiAttempt(id,messages,reply){
   const p=aiProv(id),model=aiModelOf(id),key=aiKeyOf(id);
-  const started={v:false};
-  let res;
+  // give up when a provider goes silent, so the next one gets its turn
+  const ac=new AbortController();let timer;
+  const alive=()=>{clearTimeout(timer);timer=setTimeout(()=>ac.abort(),p.local?120000:40000);};
+  try{return await aiStream(id,p,model,key,messages,reply,ac.signal,alive);}
+  catch(e){
+    if(ac.signal.aborted)e=new Error(`${p.name}: stopped answering.`);
+    e.started=!!reply.content;throw e;
+  }finally{clearTimeout(timer);}
+}
+async function aiStream(id,p,model,key,messages,reply,signal,alive){
+  let res;alive();
   try{
     res=await fetch(aiBaseOf(id)+"/chat/completions",{
-      method:"POST",
+      method:"POST",signal,
       headers:Object.assign({"Content-Type":"application/json"},key?{"Authorization":"Bearer "+key}:{}),
-      body:JSON.stringify({model,stream:true,max_tokens:1000,messages})
+      body:JSON.stringify({model,stream:true,max_tokens:2500,messages})
     });
   }catch(e){
     throw new Error(p.local
@@ -4590,8 +4676,8 @@ async function aiAttempt(id,messages,reply){
   let buf="";
   for(;;){
     const {done,value}=await rd.read();
-    if(done)break;
-    buf+=dec.decode(value,{stream:true});
+    alive();
+    buf+=done?"\n":dec.decode(value,{stream:true}); // the last line may come without its newline
     const lines=buf.split("\n");buf=lines.pop();
     for(const ln of lines){
       const t=ln.trim();
@@ -4601,15 +4687,12 @@ async function aiAttempt(id,messages,reply){
       try{
         const j=JSON.parse(d);
         const delta=j.choices&&j.choices[0]&&j.choices[0].delta&&j.choices[0].delta.content;
-        if(delta){reply.content+=delta;started.v=true;aiRenderSoon();}
+        if(delta){reply.content+=delta;aiRenderSoon();}
       }catch(e){}
     }
+    if(done)break;
   }
-  if(!reply.content){
-    const err=new Error(`${p.name}: replied with nothing.`);
-    err.started=started.v;
-    throw err;
-  }
+  if(!reply.content)throw new Error(`${p.name}: replied with nothing.`);
 }
 async function aiSend(q){
   q=(q||"").trim();
@@ -4653,7 +4736,7 @@ async function aiSend(q){
     store.set("vocab",vocab);
   }
 }
-$("btnAsk").addEventListener("click",()=>aiOpen(selectionContext()||aiLastCtx||null));
+$("btnAsk").addEventListener("click",()=>aiOpen(selectionContext()||aiRecentCtx()));
 $("aiCloseBtn").addEventListener("click",aiClose);
 $("aiSettingsBtn").addEventListener("click",()=>aiShowSetup($("aiSetup").classList.contains("hidden")));
 $("aiSaveBtn").addEventListener("click",()=>{
@@ -4714,9 +4797,9 @@ $("aiMsgs").addEventListener("click",e=>{
   // anchor to the discussed passage when there is one (so it shows highlighted
   // in the text); otherwise it's a chapter-level note on the highlights page
   const anchor=(aiCtx&&aiCtx.text)?aiCtx.text:"✦ "+c.title;
-  (highlights[c.id]=highlights[c.id]||[]).push({text:anchor,note:m.content.slice(0,2000),t:Date.now()});
+  (highlights[c.id]=highlights[c.id]||[]).push(Object.assign({text:anchor,note:m.content.slice(0,2000),t:Date.now()},aiCtx&&aiCtx.n?{n:aiCtx.n}:{}));
   store.set("highlights",highlights);
-  if(aiCtx&&aiCtx.text)markText(content,anchor,{i:highlights[c.id].length-1,note:m.content});
+  if(aiCtx&&aiCtx.text)markText(content,anchor,{i:highlights[c.id].length-1,note:m.content,n:aiCtx.n});
   toast("Saved to highlights & notes");
   m.saved=true;aiRender();
 });
@@ -5076,18 +5159,23 @@ $("ttsSkipHead").addEventListener("click",()=>{
 });
 /* rebuild the word list (headings in or out), keeping the place */
 function ttsRebuildKeepingPlace(){
-  const was=ttsWords[ttsIdx],wasSpeaking=ttsSpeaking;
-  const anchorText=was?was.textContent:"";
+  const wasSpeaking=ttsSpeaking,oldIdx=ttsIdx,oldLen=ttsWords.length;
+  const anchor=ttsT.texts.slice(ttsIdx,ttsIdx+6);
   if(wasSpeaking){
     ttsSpeaking=false;
     if(TTS_OK){try{speechSynthesis.cancel();}catch(e){}}
     kEpoch++;kokoroDropQueue();kokoroPausedMid=false;kokoroStopAudio();
   }
   renderChapter(cur);                       // rebuilds the word spans in its own frame
-  requestAnimationFrame(()=>{
+  soon(()=>{
     if(ttsWordsFor!==cur)ttsBuildWords();
-    const k=ttsWords.findIndex(w=>w.textContent===anchorText);
-    ttsIdx=k<0?Math.min(ttsIdx,Math.max(0,ttsWords.length-1)):k;
+    // the same few words nearest to where we were ("the" alone is everywhere)
+    const near=Math.round(oldIdx*ttsWords.length/Math.max(1,oldLen));
+    let k=-1;
+    for(let n=anchor.length;n>0&&k<0;n--)
+      ttsT.texts.forEach((_,i)=>{
+        if(anchor.slice(0,n).every((w,j)=>ttsT.texts[i+j]===w)&&(k<0||Math.abs(i-near)<Math.abs(k-near)))k=i;});
+    ttsIdx=k<0?Math.min(near,Math.max(0,ttsWords.length-1)):k;
     if(ttsWords.length)ttsSetWord(ttsIdx);
     if(wasSpeaking)ttsPlay();
   });
@@ -5144,18 +5232,20 @@ $("ttsVoice").addEventListener("change",e=>{
     speechSynthesis.cancel();speechSynthesis.speak(u);
   }
 });
-/* sleep timer: ⏾ cycles Off → 5 → 15 → 30 → 60 min, then pauses the voice */
+/* sleep timer: ⏾ cycles Off → 5 → 15 → 30 → 60 min → end of chapter, then pauses the voice */
+const SLEEP_STEPS=[0,5,15,30,60,-1];   // -1: when this chapter ends
 let ttsSleepMin=0,ttsSleepT=null;
 function paintSleep(){
   const b=$("ttsSleep");
-  b.textContent=ttsSleepMin?ttsSleepMin+"′":"⏾";
+  b.textContent=ttsSleepMin<0?"⏾¶":ttsSleepMin?ttsSleepMin+"′":"⏾";
   b.style.color=ttsSleepMin?"var(--accent)":"";
 }
 function ttsSleepClear(){if(ttsSleepT){clearTimeout(ttsSleepT);ttsSleepT=null;}ttsSleepMin=0;paintSleep();}
 $("ttsSleep").addEventListener("click",()=>{
-  ttsSleepMin=ttsSleepMin===0?5:ttsSleepMin===5?15:ttsSleepMin===15?30:ttsSleepMin===30?60:0;
+  ttsSleepMin=SLEEP_STEPS[(SLEEP_STEPS.indexOf(ttsSleepMin)+1)%SLEEP_STEPS.length];
   if(ttsSleepT){clearTimeout(ttsSleepT);ttsSleepT=null;}
-  if(ttsSleepMin)ttsSleepT=setTimeout(()=>{ttsPause();ttsSleepMin=0;ttsSleepT=null;paintSleep();},ttsSleepMin*60000);
+  toast(ttsSleepMin<0?"Stops at the end of this chapter":ttsSleepMin?`Stops in ${ttsSleepMin} minutes`:"Sleep timer off",null,null,1800);
+  if(ttsSleepMin>0)ttsSleepT=setTimeout(()=>{ttsPause();ttsSleepMin=0;ttsSleepT=null;paintSleep();},ttsSleepMin*60000);
   paintSleep();
 });
 
@@ -5218,12 +5308,14 @@ $("ttsDictBtn").addEventListener("click",async()=>{
   const w=await sheet({title:"Fix a pronunciation",value:curW,multiline:false,placeholder:"Which word?",ok:"Next"});
   if(!w||!w.value){if(wasSpeaking)ttsPlay();return;}
   const lc=w.value.toLowerCase();
-  const p=await sheet({title:`How should “${w.value}” be spoken?`,value:ttsDict[lc]||"",multiline:false,
-    placeholder:"spell it as it sounds, e.g. you-nee-swap",ok:"Save",danger:ttsDict[lc]?"Remove fix":null,
+  const p=await sheet({title:`How should “${w.value}” be spoken?`,value:own(ttsDict,lc)?ttsDict[lc]:"",multiline:false,
+    placeholder:"spell it as it sounds, e.g. you-nee-swap",ok:"Save",danger:own(ttsDict,lc)?"Remove fix":null,
     hint:"Browsers ignore SSML, so the voice is simply fed this spelling instead. Fixes apply everywhere in the library."});
   if(!p){if(wasSpeaking)ttsPlay();return;}
   if(p.danger||!p.value)delete ttsDict[lc];else ttsDict[lc]=p.value;
   store.set("ttsDict",ttsDict);
+  // the chapter's sentences were prepared with the old spelling: make them again
+  ttsReplan();if(ttsUsesKokoro())kokoroPausedMid=false;
   toast(p.danger||!p.value?"Pronunciation fix removed":`“${w.value}” → “${p.value}”`);
   if(wasSpeaking)ttsPlay();
 });
@@ -5474,9 +5566,9 @@ document.addEventListener("keydown",e=>{
     case "l":case "L":ttsActive?ttsClose():ttsOpen(true);break;
     case "[":if(ttsActive)ttsNudgeRate(-0.1);break;
     case "]":if(ttsActive)ttsNudgeRate(0.1);break;
-    case "a":case "A":aiOpen(selectionContext()||aiLastCtx||null);break;
+    case "a":case "A":aiOpen(selectionContext()||aiRecentCtx());break;
     case "d":case "D":{
-      const c=selectionContext()||aiLastCtx;
+      const c=selectionContext()||aiRecentCtx();
       if(c&&c.text)aiDefine(c);else aiOpen(null);
       break;}
     case "?":toggleHelp();break;
@@ -5487,7 +5579,8 @@ document.addEventListener("keydown",e=>{
     case "+":case "=":$("fsUp").click();break;
     case "-":$("fsDown").click();break;
     case "Escape":
-      if(aiOn)aiClose();
+      if(carOn)carClose();
+      else if(aiOn)aiClose();
       else if(!$("aaPanel").classList.contains("hidden"))hidePanel();
       else if(barsOn)hideBars();
       else backToToc();
@@ -5537,7 +5630,7 @@ function rebuildQuickOpen(){
       QK_ITEMS.push({type:"ch",id:c.id,title:c.title,sub:b.title,
         key:(c.title+" "+b.title).toLowerCase()});});
   }));
-  [["#v","Vocabulary book"],["#stats","Reading stats"]].forEach(([h,t])=>
+  [["#n","Notebook"],["#v","Vocabulary book"],["#stats","Reading stats"],["#search","Search every book"]].forEach(([h,t])=>
     QK_ITEMS.push({type:"page",id:h,title:t,sub:"Page",key:t.toLowerCase()}));
 }
 rebuildQuickOpen();
@@ -5585,9 +5678,7 @@ function qkUpdate(){qkRes=qkFilter($("qkInput").value);qkSel=0;qkRender();}
 function qkGo(it){
   qkClose();
   if(it.type==="head"){ // jump within the open chapter
-    if(S.mode==="scroll")pages.scrollTo({top:Math.max(0,it.el.offsetTop-16)});
-    else goTo(Math.floor(it.el.offsetLeft/step()),false);
-    saveProgress();updateStatus();
+    jumpToElement(it.el);
     return;
   }
   if(it.type==="page"){nav(it.id);return;}
@@ -5703,9 +5794,12 @@ function registerServiceWorker(){
 
 /* ================= reading time =================
    Seconds actually spent with a chapter on screen (tab visible), bucketed
-   per day for the stats page. A 2-minute idle cap means a tab left open
-   overnight doesn't count as a 9-hour session. */
-let sessT=0,sessLastTick=0,sessTimer=null;
+   per day for the stats page, plus time spent listening (screen on or off).
+   Three minutes without a touch, key or scroll stops the clock, so a tab left
+   open overnight doesn't count as a 9-hour session. */
+const IDLE_MS=180000;
+let sessLastTick=0,sessTimer=null,lastActive=Date.now();
+["pointerdown","keydown","wheel","touchmove"].forEach(t=>document.addEventListener(t,()=>{lastActive=Date.now();},{passive:true,capture:true}));
 function sessionStart(){
   if(sessTimer)return;
   sessLastTick=Date.now();
@@ -5714,7 +5808,8 @@ function sessionStart(){
 function sessionTick(){
   const now=Date.now(),dt=(now-sessLastTick)/1000;
   sessLastTick=now;
-  if(document.visibilityState!=="visible"||reader.classList.contains("hidden")||cur<0)return;
+  if(reader.classList.contains("hidden")||cur<0)return;
+  if(!ttsSpeaking&&(document.visibilityState!=="visible"||now-lastActive>IDLE_MS))return;
   if(dt>120)return; // tab was throttled / asleep — don't credit the gap
   stats.secs=stats.secs||{};
   const k=todayKey();
@@ -5722,7 +5817,7 @@ function sessionTick(){
   store.set("stats",stats);
 }
 document.addEventListener("visibilitychange",()=>{
-  if(document.visibilityState==="visible")sessLastTick=Date.now();else sessionTick();
+  if(document.visibilityState==="visible"&&!ttsSpeaking)sessLastTick=Date.now();else sessionTick();
 });
 window.addEventListener("pagehide",()=>{sessionTick();if(cur>=0&&!reader.classList.contains("hidden"))saveProgress();});
 function pinOverlays(){
@@ -6054,7 +6149,10 @@ const IMG_MIME={jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",gif:"image/gi
 /* ---------- EPUB ---------- */
 async function parseEpub(buf,fileName,progressCb){
   const zip=await zipEntries(buf);
-  if(zip.has("META-INF/encryption.xml"))
+  // InDesign scrambles embedded fonts in perfectly open EPUBs; only locked text is DRM
+  if(zip.has("META-INF/encryption.xml")&&[...new DOMParser().parseFromString(await zip.text("META-INF/encryption.xml"),"application/xml")
+      .getElementsByTagName("*")].some(e=>e.localName==="EncryptionMethod"&&e.parentElement.localName==="EncryptedData"
+        &&!/idpf\.org\/2008\/embedding|adobe\.com\/pdf\/enc#RC/.test(e.getAttribute("Algorithm")||"")))
     throw new Error("This book is DRM-locked (Apple Books, Kindle, or Adobe). Export a DRM-free EPUB you own, then try again.");
   const xml=s=>new DOMParser().parseFromString(s,"application/xml");
   const q=(root,sel)=>root.querySelector(sel);
