@@ -124,8 +124,8 @@ html[data-vt=pop]::view-transition-old(root){animation-name:vtOutR; z-index:2;}
   border-bottom:1px solid var(--line); transform:translateY(-100%); transition:transform .22s var(--ease); pointer-events:none;}
 #tocNav.on{transform:none; pointer-events:auto;}
 #tocNav b{flex:1; min-width:0; font-size:15px; text-align:center; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; margin-right:44px;}
-.toc-actions{display:flex; gap:10px; margin:10px 0 4px;}
-.toc-actions button{flex:1; display:flex; align-items:center; justify-content:center; gap:7px; padding:12px;
+.toc-actions{display:flex; flex-wrap:wrap; gap:10px; margin:10px 0 4px;}
+.toc-actions button{flex:1 1 40%; display:flex; align-items:center; justify-content:center; gap:7px; padding:12px;
   border-radius:14px; border:1px solid var(--line); font-size:14.5px; color:var(--fg); background:var(--card);}
 .toc-actions button:active{background:var(--code-bg);}
 
@@ -315,7 +315,7 @@ html[data-theme="dark"] .hc-p,html[data-theme="black"] .hc-p{background:#b35f88;
 /* ---------- bottom navigation (iPhone thumb zone) ---------- */
 .bottomnav{position:fixed; z-index:26; left:50%; transform:translateX(-50%);
   bottom:calc(8px + env(safe-area-inset-bottom)); width:min(420px, calc(100vw - 24px));
-  display:grid; grid-template-columns:repeat(4,1fr); gap:2px;
+  display:grid; grid-template-columns:repeat(5,1fr); gap:2px;
   background:var(--bar-bg); border:1px solid var(--line); border-radius:20px;
   padding:6px; box-shadow:0 10px 34px var(--shadow);
   backdrop-filter:blur(18px) saturate(1.35); -webkit-backdrop-filter:blur(18px) saturate(1.35);}
@@ -390,6 +390,25 @@ html[data-theme="dark"] .hc-p,html[data-theme="black"] .hc-p{background:#b35f88;
 .goalhero p{font-size:12.5px; color:var(--muted); margin:0 0 14px; text-align:center; line-height:1.5;}
 .goalhero .gbtn{background:var(--fg); color:var(--bg); border-radius:999px; padding:11px 22px;
   font-size:13px; font-weight:650; min-height:44px;}
+
+/* ---------- discover and audiobooks ---------- */
+.fbook{display:flex; align-items:center; gap:12px; background:var(--card); border:1px solid var(--card-line); border-radius:13px; padding:10px 12px; margin-bottom:8px;}
+.fcover{width:40px; aspect-ratio:2/3; border-radius:5px; flex-shrink:0; display:grid; place-items:center; color:#fff; font:700 17px var(--read-font);}
+.fmain{flex:1; min-width:0;}
+.fmain b{display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; font-size:14.5px; line-height:1.3;}
+.fmain span{display:block; font-size:12.5px; color:var(--muted); margin-top:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+.fmain small{display:block; font-size:11px; color:var(--muted); opacity:.8; margin-top:2px;}
+.fget{flex-shrink:0; min-width:68px; min-height:44px; padding:0 14px; border-radius:999px; background:var(--accent); color:var(--accent-ink); font-size:13.5px; font-weight:650; font-variant-numeric:tabular-nums;}
+.fget:disabled{background:var(--code-bg); color:var(--muted);}
+.fget.have{background:transparent; color:var(--accent); border:1px solid var(--accent);}
+.njob{background:var(--card); border:1px solid var(--card-line); border-radius:15px; padding:14px 15px; margin-bottom:12px;}
+.nhead{display:flex; justify-content:space-between; gap:10px; font-size:15px;} .nhead span{color:var(--muted); font-size:12.5px; flex-shrink:0;}
+.nbar{height:6px; border-radius:3px; background:var(--code-bg); overflow:hidden; margin:11px 0 8px;} .nbar i{display:block; height:100%; background:var(--accent); transition:width .5s;}
+.nline{display:flex; justify-content:space-between; gap:10px; font-size:12.5px; color:var(--muted); margin-top:3px; font-variant-numeric:tabular-nums;}
+.nbtns{display:flex; gap:8px; margin-top:12px; flex-wrap:wrap;}
+.nbtns button{min-height:44px; padding:0 14px; border-radius:11px; border:1px solid var(--line); font-size:13px;}
+.macline{font-size:13px; color:var(--muted); margin:0 4px 14px; line-height:1.6;} .macline i{display:inline-block; width:8px; height:8px; border-radius:50%; background:#3c9a5f; margin-right:7px;}
+.macline.off i{background:var(--muted);} .macline code{font-size:11.5px; background:var(--code-bg); padding:2px 5px; border-radius:5px; overflow-wrap:anywhere;}
 
 /* ---------- home tools row (export / import) ---------- */
 .tools-row{display:flex; gap:8px; margin:34px 4px 0; flex-wrap:wrap;}
@@ -839,6 +858,7 @@ input[type=range]{flex:1; accent-color:var(--accent); height:32px; margin:0;}
 
 <nav id="bottomNav" class="bottomnav hidden" aria-label="Primary">
   <button data-tab="lib" aria-label="Library"><svg class="ic" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v18H6.5A2.5 2.5 0 0 1 4 18.5z"/><path d="M4 17.5h16M8 7h8M8 11h6"/></svg><span>Library</span></button>
+  <button data-tab="find" aria-label="Discover free books"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg><span>Discover</span></button>
   <button data-tab="search" aria-label="Search"><svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><span>Search</span></button>
   <button data-tab="notebook" aria-label="Notebook"><svg class="ic" viewBox="0 0 24 24"><path d="M6 4h12a2 2 0 0 1 2 2v14l-4-2.5L12 20l-4-2.5L4 20V6a2 2 0 0 1 2-2Z"/><path d="M8 8h8M8 12h5"/></svg><span>Notebook</span></button>
   <button data-tab="stats" aria-label="Reading stats"><svg class="ic" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Stats</span></button>
@@ -1076,7 +1096,7 @@ const LIB = [{"id":"01-hookathon","title":"Hookathon — Uniswap v4","books":[{"
 const CHAPTERS = JSON.parse(document.getElementById("chapterData").textContent);
 const ACCESS_HASH = "b618775157f444e590e25d543a31b9b28a725b4a515c6965b0e2931eab9a2291";   // sha256 hex of the site key; null = open to everyone
 const NARRATED = {"library/02-books/show-your-work/00-about-these-notes.md":{"u":"audio/02-books-show-your-work/01-about-these-notes.m4a?v=f38194860dee67501504503","m":"audio/02-books-show-your-work/01-about-these-notes.json?v=309b5581d4a1","d":202.0,"l":"Ryan"},"library/02-books/show-your-work/00a-introduction-a-new-way-of-operating.md":{"u":"audio/02-books-show-your-work/02-a-new-way-of-operating.m4a?v=f455969b5cde82421754553","m":"audio/02-books-show-your-work/02-a-new-way-of-operating.json?v=32f131292fb3","d":233.0,"l":"Ryan"},"library/07-epub/01-steal-like-an-artist/01-contents.md":{"u":"audio/07-epub-01-steal-like-an-artist/01-contents.m4a?v=5e6786a47e663c55891440","m":"audio/07-epub-01-steal-like-an-artist/01-contents.json?v=e1fdcfe8c612","d":119.7,"l":"Ryan"},"library/07-epub/01-steal-like-an-artist/02-1-steal-like-an-artist.md":{"u":"audio/07-epub-01-steal-like-an-artist/02-1-steal-like-an-artist.m4a?v=8b66b88d66cc7bc04459887","m":"audio/07-epub-01-steal-like-an-artist/02-1-steal-like-an-artist.json?v=e78038392502","d":602.9,"l":"Ryan"},"library/07-epub/01-steal-like-an-artist/03-2-don-t-wait-until-you-know-who-you-are-to-get-started.md":{"u":"audio/07-epub-01-steal-like-an-artist/03-2-dont-wait-until-you-know-who-you-are-to-get-started.m4a?v=b8f2f07f608719ad4482816","m":"audio/07-epub-01-steal-like-an-artist/03-2-dont-wait-until-you-know-who-you-are-to-get-started.json?v=5f91bcff8b59","d":601.4,"l":"Ryan"},"library/07-epub/01-steal-like-an-artist/04-3-write-the-book-you-want-to-read.md":{"u":"audio/07-epub-01-steal-like-an-artist/04-3-write-the-book-you-want-to-read.m4a?v=6abcced3fbb8e9d41779815","m":"audio/07-epub-01-steal-like-an-artist/04-3-write-the-book-you-want-to-read.json?v=127ecf022d2e","d":239.4,"l":"Ryan"},"library/07-epub/01-steal-like-an-artist/05-4-use-your-hands.md":{"u":"audio/07-epub-01-steal-like-an-artist/05-4-use-your-hands.m4a?v=d9fb51a0dd736fc03344287","m":"audio/07-epub-01-steal-like-an-artist/05-4-use-your-hands.json?v=89ff3c3a75d3","d":448.1,"l":"Ryan"},"library/07-epub/01-steal-like-an-artist/06-5-side-projects-and-hobbies-are-important.md":{"u":"audio/07-epub-01-steal-like-an-artist/06-5-side-projects-and-hobbies-are-important.m4a?v=977bcbf95838c5c51999557","m":"audio/07-epub-01-steal-like-an-artist/06-5-side-projects-and-hobbies-are-important.json?v=129fa7d1dfea","d":267.0,"l":"Ryan"},"library/07-epub/01-steal-like-an-artist/07-6-the-secret-do-good-work-and-share-it-with-people.md":{"u":"audio/07-epub-01-steal-like-an-artist/07-6-the-secret-do-good-work-and-share-it-with-people.m4a?v=8db2cd1a4792a6c02796903","m":"audio/07-epub-01-steal-like-an-artist/07-6-the-secret-do-good-work-and-share-it-with-people.json?v=083f760a3207","d":375.3,"l":"Ryan"},"library/07-epub/01-steal-like-an-artist/08-7-geography-is-no-longer-our-master.md":{"u":"audio/07-epub-01-steal-like-an-artist/08-7-geography-is-no-longer-our-master.m4a?v=01c7139ef9c809332934821","m":"audio/07-epub-01-steal-like-an-artist/08-7-geography-is-no-longer-our-master.json?v=830e37804fd8","d":395.1,"l":"Ryan"},"library/07-epub/01-steal-like-an-artist/09-8-be-nice-the-world-is-a-small-town.md":{"u":"audio/07-epub-01-steal-like-an-artist/09-8-be-nice-the-world-is-a-small-town.m4a?v=f933fb33294c539b3017521","m":"audio/07-epub-01-steal-like-an-artist/09-8-be-nice-the-world-is-a-small-town.json?v=77c1022b7923","d":402.9,"l":"Ryan"},"library/07-epub/01-steal-like-an-artist/10-9-be-boring-it-s-the-only-way-to-get-work-done.md":{"u":"audio/07-epub-01-steal-like-an-artist/10-9-be-boring-its-the-only-way-to-get-work-done.m4a?v=fb6b30f5dbb8262b3933989","m":"audio/07-epub-01-steal-like-an-artist/10-9-be-boring-its-the-only-way-to-get-work-done.json?v=b639aea00541","d":527.8,"l":"Ryan"},"library/07-epub/01-steal-like-an-artist/11-10-creativity-is-subtraction.md":{"u":"audio/07-epub-01-steal-like-an-artist/11-10-creativity-is-subtraction.m4a?v=cdf6ab6c5adea1d11273552","m":"audio/07-epub-01-steal-like-an-artist/11-10-creativity-is-subtraction.json?v=2d4bb651fb91","d":172.6,"l":"Ryan"},"library/07-epub/01-steal-like-an-artist/12-conclusion.md":{"u":"audio/07-epub-01-steal-like-an-artist/12-conclusion.m4a?v=b543cc933aeb54d2485172","m":"audio/07-epub-01-steal-like-an-artist/12-conclusion.json?v=cd60193f3b03","d":66.6,"l":"Ryan"},"library/07-epub/01-steal-like-an-artist/13-copyright.md":{"u":"audio/07-epub-01-steal-like-an-artist/13-copyright.m4a?v=c2012351eac06f97455567","m":"audio/07-epub-01-steal-like-an-artist/13-copyright.json?v=ca9f09ee4565","d":61.2,"l":"Ryan"},"library/07-epub/01-steal-like-an-artist/14-document-outline.md":{"u":"audio/07-epub-01-steal-like-an-artist/14-document-outline.m4a?v=102ea0fbfe8f802a399302","m":"audio/07-epub-01-steal-like-an-artist/14-document-outline.json?v=6a3273a15a75","d":54.7,"l":"Ryan"},"library/09-ai/00-the-gap-map/00-what-this-shelf-is.md":{"u":"audio/09-ai-00-the-gap-map/01-what-this-shelf-is.m4a?v=0d006af70d3483543517165","m":"audio/09-ai-00-the-gap-map/01-what-this-shelf-is.json?v=593c29c4aec7","d":470.2,"l":"Ryan"},"library/09-ai/00-the-gap-map/01-what-the-applications-actually-asked-for.md":{"u":"audio/09-ai-00-the-gap-map/02-what-the-applications-actually-asked-for.m4a?v=493b30157574c7f54743712","m":"audio/09-ai-00-the-gap-map/02-what-the-applications-actually-asked-for.json?v=6e4a1828f342","d":639.0,"l":"Ryan"},"library/09-ai/00-the-gap-map/02-what-you-actually-have.md":{"u":"audio/09-ai-00-the-gap-map/03-what-you-actually-have.m4a?v=ecb839ad5a606b1e5880898","m":"audio/09-ai-00-the-gap-map/03-what-you-actually-have.json?v=c27840edfa4c","d":788.4,"l":"Ryan"},"library/09-ai/00-the-gap-map/03-the-honest-gap-scripts.md":{"u":"audio/09-ai-00-the-gap-map/04-the-honest-gap-scripts.m4a?v=7924b9f653a45b925508469","m":"audio/09-ai-00-the-gap-map/04-the-honest-gap-scripts.json?v=ace53fd5382a","d":738.7,"l":"Ryan"},"library/09-ai/00-the-gap-map/04-the-study-order.md":{"u":"audio/09-ai-00-the-gap-map/05-the-study-order.m4a?v=385aeb82ecc810404767211","m":"audio/09-ai-00-the-gap-map/05-the-study-order.json?v=b4cd5d86a70a","d":636.5,"l":"Ryan"},"library/09-ai/00-the-gap-map/05-the-question-bank.md":{"u":"audio/09-ai-00-the-gap-map/06-the-question-bank.m4a?v=b69f6368d8439e205570145","m":"audio/09-ai-00-the-gap-map/06-the-question-bank.json?v=1197eda17e69","d":754.2,"l":"Ryan"},"library/09-ai/01-llm-foundations/00-the-whole-story-in-ten-minutes.md":{"u":"audio/09-ai-01-llm-foundations/01-the-whole-story-in-ten-minutes.m4a?v=2156048032c430fc5879018","m":"audio/09-ai-01-llm-foundations/01-the-whole-story-in-ten-minutes.json?v=8494f9990f96","d":784.3,"l":"Ryan"},"library/09-ai/01-llm-foundations/01-tokens-and-the-tokenizer.md":{"u":"audio/09-ai-01-llm-foundations/02-tokens-and-the-tokeniser.m4a?v=f91a6806585d7f045160196","m":"audio/09-ai-01-llm-foundations/02-tokens-and-the-tokeniser.json?v=5b5ab90ee66d","d":693.5,"l":"Ryan"},"library/09-ai/01-llm-foundations/02-what-the-model-actually-does.md":{"u":"audio/09-ai-01-llm-foundations/03-what-the-model-actually-does.m4a?v=a4d02e0fd2e3cbee6192547","m":"audio/09-ai-01-llm-foundations/03-what-the-model-actually-does.json?v=8bd4bcc899fa","d":829.4,"l":"Ryan"},"library/09-ai/01-llm-foundations/03-context-windows-and-what-fills-them.md":{"u":"audio/09-ai-01-llm-foundations/04-context-windows-and-what-fills-them.m4a?v=c70f663c05827fbb5696489","m":"audio/09-ai-01-llm-foundations/04-context-windows-and-what-fills-them.json?v=4c5fce1b2e2a","d":759.2,"l":"Ryan"},"library/09-ai/01-llm-foundations/04-sampling-and-determinism.md":{"u":"audio/09-ai-01-llm-foundations/05-sampling-and-determinism.m4a?v=cdc5eec96f00de5b5505902","m":"audio/09-ai-01-llm-foundations/05-sampling-and-determinism.json?v=27b64e0cb09f","d":735.2,"l":"Ryan"},"library/09-ai/01-llm-foundations/05-embeddings.md":{"u":"audio/09-ai-01-llm-foundations/06-embeddings.m4a?v=6c8a1c4e711c48226306489","m":"audio/09-ai-01-llm-foundations/06-embeddings.json?v=11010a58b9ce","d":841.4,"l":"Ryan"},"library/09-ai/01-llm-foundations/06-structured-output.md":{"u":"audio/09-ai-01-llm-foundations/07-structured-output.m4a?v=cb08d113432b89e84916296","m":"audio/09-ai-01-llm-foundations/07-structured-output.json?v=a23527f3f961","d":657.5,"l":"Ryan"},"library/09-ai/01-llm-foundations/07-prompting-as-engineering.md":{"u":"audio/09-ai-01-llm-foundations/08-prompting-as-engineering.m4a?v=8288aaf2fc4a8e2e5325025","m":"audio/09-ai-01-llm-foundations/08-prompting-as-engineering.json?v=7a1aefc8e51e","d":712.8,"l":"Ryan"},"library/09-ai/01-llm-foundations/08-cost-and-latency-arithmetic.md":{"u":"audio/09-ai-01-llm-foundations/09-cost-and-latency-arithmetic.m4a?v=73f7ccd738dd714e5548404","m":"audio/09-ai-01-llm-foundations/09-cost-and-latency-arithmetic.json?v=a6bf0f11047e","d":743.6,"l":"Ryan"},"library/09-ai/01-llm-foundations/09-choosing-a-model.md":{"u":"audio/09-ai-01-llm-foundations/10-choosing-a-model.m4a?v=6a615da6baa9f4044107782","m":"audio/09-ai-01-llm-foundations/10-choosing-a-model.json?v=47a7daf79ab0","d":550.9,"l":"Ryan"},"library/09-ai/01-llm-foundations/10-failure-modes.md":{"u":"audio/09-ai-01-llm-foundations/11-failure-modes.m4a?v=ff8878bb8ae2ec6d5372568","m":"audio/09-ai-01-llm-foundations/11-failure-modes.json?v=6f50aa3191e1","d":719.7,"l":"Ryan"},"library/09-ai/01-llm-foundations/11-what-you-can-now-honestly-say.md":{"u":"audio/09-ai-01-llm-foundations/12-what-you-can-now-honestly-say.m4a?v=bed3ee3928f761c33737923","m":"audio/09-ai-01-llm-foundations/12-what-you-can-now-honestly-say.json?v=654ce32ea3f8","d":501.7,"l":"Ryan"},"library/09-ai/02-rag-in-production/00-the-whole-story-in-ten-minutes.md":{"u":"audio/09-ai-02-rag-in-production/01-the-whole-story-in-ten-minutes.m4a?v=39baf46d11eca1b74358158","m":"audio/09-ai-02-rag-in-production/01-the-whole-story-in-ten-minutes.json?v=9929c6c6fe9f","d":589.8,"l":"Ryan"},"library/09-ai/02-rag-in-production/01-the-pipeline-end-to-end.md":{"u":"audio/09-ai-02-rag-in-production/02-the-pipeline-end-to-end.m4a?v=75e84a3b911ba8923903529","m":"audio/09-ai-02-rag-in-production/02-the-pipeline-end-to-end.json?v=ba02b384d586","d":523.2,"l":"Ryan"},"library/09-ai/02-rag-in-production/02-ingestion-and-parsing.md":{"u":"audio/09-ai-02-rag-in-production/03-ingestion-and-parsing.m4a?v=9d19dbd4e2a6ce085215306","m":"audio/09-ai-02-rag-in-production/03-ingestion-and-parsing.json?v=60a31fcdf155","d":696.0,"l":"Ryan"},"library/09-ai/02-rag-in-production/03-chunking.md":{"u":"audio/09-ai-02-rag-in-production/04-chunking.m4a?v=8c4e38ff4a2a4d7b4550802","m":"audio/09-ai-02-rag-in-production/04-chunking.json?v=692fa1e78386","d":608.2,"l":"Ryan"},"library/09-ai/02-rag-in-production/04-embedding-models-in-practice.md":{"u":"audio/09-ai-02-rag-in-production/05-embedding-models-in-practice.m4a?v=cb040170534fef7a4615867","m":"audio/09-ai-02-rag-in-production/05-embedding-models-in-practice.json?v=51eea1e0bafa","d":619.9,"l":"Ryan"},"library/09-ai/02-rag-in-production/05-vector-indexes-and-ann.md":{"u":"audio/09-ai-02-rag-in-production/06-vector-indexes-and-approximate-search.m4a?v=e24a89471376ebd55109704","m":"audio/09-ai-02-rag-in-production/06-vector-indexes-and-approximate-search.json?v=5ca5c1e086ae","d":685.4,"l":"Ryan"},"library/09-ai/02-rag-in-production/06-pgvector-and-the-alternatives.md":{"u":"audio/09-ai-02-rag-in-production/07-pgvector-and-the-alternatives.m4a?v=bcfb0f60f9329ce74543787","m":"audio/09-ai-02-rag-in-production/07-pgvector-and-the-alternatives.json?v=331603645f2b","d":608.7,"l":"Ryan"},"library/09-ai/02-rag-in-production/07-hybrid-search-and-fusion.md":{"u":"audio/09-ai-02-rag-in-production/08-hybrid-search-and-fusion.m4a?v=cbd65b0fa9041bcc4832062","m":"audio/09-ai-02-rag-in-production/08-hybrid-search-and-fusion.json?v=89939f8ff3fe","d":650.8,"l":"Ryan"},"library/09-ai/02-rag-in-production/08-reranking.md":{"u":"audio/09-ai-02-rag-in-production/09-reranking.m4a?v=e12921e0f0f5da6d4719158","m":"audio/09-ai-02-rag-in-production/09-reranking.json?v=b166dcdaf95a","d":632.0,"l":"Ryan"},"library/09-ai/02-rag-in-production/09-query-transformation.md":{"u":"audio/09-ai-02-rag-in-production/10-query-transformation.m4a?v=83db8728e350e6dc4755056","m":"audio/09-ai-02-rag-in-production/10-query-transformation.json?v=07a840ce4415","d":640.3,"l":"Ryan"},"library/09-ai/02-rag-in-production/10-context-assembly-and-citations.md":{"u":"audio/09-ai-02-rag-in-production/11-context-assembly-and-citations.m4a?v=fb471c407601b8dc4322614","m":"audio/09-ai-02-rag-in-production/11-context-assembly-and-citations.json?v=56e27f6d048e","d":579.2,"l":"Ryan"},"library/09-ai/02-rag-in-production/11-evaluating-retrieval.md":{"u":"audio/09-ai-02-rag-in-production/12-evaluating-retrieval.m4a?v=31df1e36bba55bf46087131","m":"audio/09-ai-02-rag-in-production/12-evaluating-retrieval.json?v=766ee007c8f0","d":817.6,"l":"Ryan"},"library/09-ai/02-rag-in-production/12-advanced-patterns.md":{"u":"audio/09-ai-02-rag-in-production/13-advanced-patterns.m4a?v=870e3681253ed0315210472","m":"audio/09-ai-02-rag-in-production/13-advanced-patterns.json?v=7b780c70c447","d":695.1,"l":"Ryan"},"library/09-ai/02-rag-in-production/13-freshness-permissions-and-multi-tenancy.md":{"u":"audio/09-ai-02-rag-in-production/14-freshness-permissions-and-multi-tenancy.m4a?v=3b6ee5a6d0cd3f515089320","m":"audio/09-ai-02-rag-in-production/14-freshness-permissions-and-multi-tenancy.json?v=a97cc806c188","d":682.8,"l":"Ryan"},"library/09-ai/02-rag-in-production/14-what-you-can-now-honestly-say.md":{"u":"audio/09-ai-02-rag-in-production/15-what-you-can-now-honestly-say.m4a?v=84780e4eaff71e924189357","m":"audio/09-ai-02-rag-in-production/15-what-you-can-now-honestly-say.json?v=5d5d60751232","d":564.2,"l":"Ryan"},"library/09-ai/03-agents-and-orchestration/00-the-whole-story-in-ten-minutes.md":{"u":"audio/09-ai-03-agents-and-orchestration/01-the-whole-story-in-ten-minutes.m4a?v=30b74d2a215c80ed3867233","m":"audio/09-ai-03-agents-and-orchestration/01-the-whole-story-in-ten-minutes.json?v=3252ad935ef7","d":520.3,"l":"Ryan"},"library/09-ai/03-agents-and-orchestration/01-what-an-agent-actually-is.md":{"u":"audio/09-ai-03-agents-and-orchestration/02-what-an-agent-actually-is.m4a?v=bf9207f8258a05014381314","m":"audio/09-ai-03-agents-and-orchestration/02-what-an-agent-actually-is.json?v=0aff134a35d5","d":587.3,"l":"Ryan"},"library/09-ai/03-agents-and-orchestration/02-tool-calling-from-scratch.md":{"u":"audio/09-ai-03-agents-and-orchestration/03-tool-calling-from-scratch.m4a?v=1c6523aab8e141743069295","m":"audio/09-ai-03-agents-and-orchestration/03-tool-calling-from-scratch.json?v=a2fecc5c0142","d":411.1,"l":"Ryan"},"library/09-ai/03-agents-and-orchestration/03-designing-tools.md":{"u":"audio/09-ai-03-agents-and-orchestration/04-designing-tools.m4a?v=318520ac1093849c5283279","m":"audio/09-ai-03-agents-and-orchestration/04-designing-tools.json?v=7e48faed4d7b","d":709.4,"l":"Ryan"},"library/09-ai/03-agents-and-orchestration/04-the-loop-and-its-controls.md":{"u":"audio/09-ai-03-agents-and-orchestration/05-the-loop-and-its-controls.m4a?v=025a4684057141fd4239325","m":"audio/09-ai-03-agents-and-orchestration/05-the-loop-and-its-controls.json?v=6e9105647101","d":565.3,"l":"Ryan"},"library/09-ai/03-agents-and-orchestration/05-planning-patterns.md":{"u":"audio/09-ai-03-agents-and-orchestration/06-planning-patterns.m4a?v=101dea532d850f264324871","m":"audio/09-ai-03-agents-and-orchestration/06-planning-patterns.json?v=9112691001af","d":579.2,"l":"Ryan"},"library/09-ai/03-agents-and-orchestration/06-state-and-memory.md":{"u":"audio/09-ai-03-agents-and-orchestration/07-state-and-memory.m4a?v=7c375ea71e6b6dc94260438","m":"audio/09-ai-03-agents-and-orchestration/07-state-and-memory.json?v=cf568134a168","d":573.2,"l":"Ryan"},"library/09-ai/03-agents-and-orchestration/07-langchain-what-it-is-and-isnt.md":{"u":"audio/09-ai-03-agents-and-orchestration/08-langchain-what-it-is-and-isn-t.m4a?v=305a9fab315057914644409","m":"audio/09-ai-03-agents-and-orchestration/08-langchain-what-it-is-and-isn-t.json?v=2f5e506510ac","d":624.1,"l":"Ryan"},"library/09-ai/03-agents-and-orchestration/08-langgraph.md":{"u":"audio/09-ai-03-agents-and-orchestration/09-langgraph.m4a?v=729e4d512a61aac73985697","m":"audio/09-ai-03-agents-and-orchestration/09-langgraph.json?v=841c1c91efbe","d":535.5,"l":"Ryan"},"library/09-ai/03-agents-and-orchestration/09-human-in-the-loop.md":{"u":"audio/09-ai-03-agents-and-orchestration/10-human-in-the-loop.m4a?v=35407f135eea55fd5356263","m":"audio/09-ai-03-agents-and-orchestration/10-human-in-the-loop.json?v=5a09b0f2909a","d":718.4,"l":"Ryan"},"library/09-ai/03-agents-and-orchestration/10-multi-agent-systems.md":{"u":"audio/09-ai-03-agents-and-orchestration/11-multi-agent-systems.m4a?v=dbb0e33644ec05b14830020","m":"audio/09-ai-03-agents-and-orchestration/11-multi-agent-systems.json?v=0e339cb5e5dd","d":647.3,"l":"Ryan"},"library/09-ai/03-agents-and-orchestration/11-mcp.md":{"u":"audio/09-ai-03-agents-and-orchestration/12-mcp-the-model-context-protocol.m4a?v=a436d806c22ee5ae4739252","m":"audio/09-ai-03-agents-and-orchestration/12-mcp-the-model-context-protocol.json?v=3798d8e5e25a","d":635.1,"l":"Ryan"},"library/09-ai/03-agents-and-orchestration/12-debugging-an-agent-run.md":{"u":"audio/09-ai-03-agents-and-orchestration/13-debugging-an-agent-run.m4a?v=f3c5e013a548dc754750200","m":"audio/09-ai-03-agents-and-orchestration/13-debugging-an-agent-run.json?v=ec0294350184","d":641.0,"l":"Ryan"},"library/09-ai/03-agents-and-orchestration/13-what-you-can-now-honestly-say.md":{"u":"audio/09-ai-03-agents-and-orchestration/14-what-you-can-now-honestly-say.m4a?v=660bced4893a552c4626093","m":"audio/09-ai-03-agents-and-orchestration/14-what-you-can-now-honestly-say.json?v=5facbc0de50f","d":621.7,"l":"Ryan"},"library/09-ai/04-evals-and-harnesses/00-the-whole-story-in-ten-minutes.md":{"u":"audio/09-ai-04-evals-and-harnesses/01-the-whole-story-in-ten-minutes.m4a?v=891b9429b8fb47003963773","m":"audio/09-ai-04-evals-and-harnesses/01-the-whole-story-in-ten-minutes.json?v=402c3fb1572c","d":534.1,"l":"Ryan"},"library/09-ai/04-evals-and-harnesses/01-why-evals-are-the-bar.md":{"u":"audio/09-ai-04-evals-and-harnesses/02-why-evals-are-the-bar.m4a?v=d7a0fb350f32ecb74053415","m":"audio/09-ai-04-evals-and-harnesses/02-why-evals-are-the-bar.json?v=77f27730c0d9","d":540.9,"l":"Ryan"},"library/09-ai/04-evals-and-harnesses/02-building-the-golden-set.md":{"u":"audio/09-ai-04-evals-and-harnesses/03-building-the-golden-set.m4a?v=410107b58a88f5165118458","m":"audio/09-ai-04-evals-and-harnesses/03-building-the-golden-set.json?v=7d2bd12829ff","d":688.7,"l":"Ryan"},"library/09-ai/04-evals-and-harnesses/03-scorers-deterministic-first.md":{"u":"audio/09-ai-04-evals-and-harnesses/04-scorers-deterministic-first.m4a?v=e5f8d933fa04144b4729771","m":"audio/09-ai-04-evals-and-harnesses/04-scorers-deterministic-first.json?v=db19fadc9393","d":633.6,"l":"Ryan"},"library/09-ai/04-evals-and-harnesses/04-llm-as-judge.md":{"u":"audio/09-ai-04-evals-and-harnesses/05-llm-as-judge.m4a?v=2a9928c54fc9402a4904421","m":"audio/09-ai-04-evals-and-harnesses/05-llm-as-judge.json?v=37c3f0f8e8de","d":660.1,"l":"Ryan"},"library/09-ai/04-evals-and-harnesses/05-how-many-examples-and-when-a-difference-is-real.md":{"u":"audio/09-ai-04-evals-and-harnesses/06-how-many-examples-and-when-a-difference-is-real.m4a?v=6a2245a3ca44c7615540840","m":"audio/09-ai-04-evals-and-harnesses/06-how-many-examples-and-when-a-difference-is-real.json?v=941a45d8ab71","d":741.5,"l":"Ryan"},"library/09-ai/04-evals-and-harnesses/06-slices-and-the-aggregate-lie.md":{"u":"audio/09-ai-04-evals-and-harnesses/07-slices-and-the-aggregate-that-lies.m4a?v=e7c48a4e783a54274326357","m":"audio/09-ai-04-evals-and-harnesses/07-slices-and-the-aggregate-that-lies.json?v=f9570baf43f8","d":581.9,"l":"Ryan"},"library/09-ai/04-evals-and-harnesses/07-the-harness-and-the-regression-gate.md":{"u":"audio/09-ai-04-evals-and-harnesses/08-the-harness-and-the-regression-gate.m4a?v=23a7b376e7954df63784118","m":"audio/09-ai-04-evals-and-harnesses/08-the-harness-and-the-regression-gate.json?v=c607ca58b431","d":507.9,"l":"Ryan"},"library/09-ai/04-evals-and-harnesses/08-evaluating-rag.md":{"u":"audio/09-ai-04-evals-and-harnesses/09-evaluating-rag.m4a?v=150bc5a7531121c16170849","m":"audio/09-ai-04-evals-and-harnesses/09-evaluating-rag.json?v=5865e7eee8fe","d":833.5,"l":"Ryan"},"library/09-ai/04-evals-and-harnesses/09-evaluating-agents-and-trajectories.md":{"u":"audio/09-ai-04-evals-and-harnesses/10-evaluating-agents-and-trajectories.m4a?v=235e408cab78d4385465187","m":"audio/09-ai-04-evals-and-harnesses/10-evaluating-agents-and-trajectories.json?v=df426a04ec40","d":731.9,"l":"Ryan"},"library/09-ai/04-evals-and-harnesses/10-online-evaluation-and-ab-tests.md":{"u":"audio/09-ai-04-evals-and-harnesses/11-online-evaluation-and-a-b-tests.m4a?v=ccf603b6c8a709b84806309","m":"audio/09-ai-04-evals-and-harnesses/11-online-evaluation-and-a-b-tests.json?v=68a90bad84c2","d":648.1,"l":"Ryan"},"library/09-ai/04-evals-and-harnesses/11-drift-and-maintaining-the-set.md":{"u":"audio/09-ai-04-evals-and-harnesses/12-drift-and-maintaining-the-set.m4a?v=753de8dd40cbc5d74163866","m":"audio/09-ai-04-evals-and-harnesses/12-drift-and-maintaining-the-set.json?v=8279b7714f39","d":558.7,"l":"Ryan"},"library/09-ai/04-evals-and-harnesses/12-tooling.md":{"u":"audio/09-ai-04-evals-and-harnesses/13-tooling-what-to-build-and-what-to-buy.m4a?v=8411e5dc954c79783788009","m":"audio/09-ai-04-evals-and-harnesses/13-tooling-what-to-build-and-what-to-buy.json?v=b38ae72dd4cd","d":507.9,"l":"Ryan"},"library/09-ai/04-evals-and-harnesses/13-the-first-ninety-days.md":{"u":"audio/09-ai-04-evals-and-harnesses/14-the-first-ninety-days.m4a?v=76491bb015c585674947669","m":"audio/09-ai-04-evals-and-harnesses/14-the-first-ninety-days.json?v=1d28c5a53bca","d":664.6,"l":"Ryan"},"library/09-ai/04-evals-and-harnesses/14-what-you-can-now-honestly-say.md":{"u":"audio/09-ai-04-evals-and-harnesses/15-what-you-can-now-honestly-say.m4a?v=9ffba9f9f2de86b14470971","m":"audio/09-ai-04-evals-and-harnesses/15-what-you-can-now-honestly-say.json?v=55b0d012a9d9","d":598.4,"l":"Ryan"},"library/13-ethglobal-mumbai/01-0g-explained/00-start-here.md":{"u":"audio/13-ethglobal-mumbai-01-0g-explained/01-start-here-what-this-book-is-for.m4a?v=68d5808e8a211b7f4248189","m":"audio/13-ethglobal-mumbai-01-0g-explained/01-start-here-what-this-book-is-for.json?v=5515c3a87da0","d":570.2,"l":"Ryan"},"library/13-ethglobal-mumbai/01-0g-explained/01-why-0g-exists.md":{"u":"audio/13-ethglobal-mumbai-01-0g-explained/02-1-why-0g-exists-nobody-lets-an-ai-look-at-their-screen.m4a?v=be3992ddefce9e783013632","m":"audio/13-ethglobal-mumbai-01-0g-explained/02-1-why-0g-exists-nobody-lets-an-ai-look-at-their-screen.json?v=df0c65ce779d","d":403.6,"l":"Ryan"},"library/13-ethglobal-mumbai/01-0g-explained/02-0g-at-a-glance.md":{"u":"audio/13-ethglobal-mumbai-01-0g-explained/03-2-0g-at-a-glance-the-whole-stack-in-one-sitting.m4a?v=315339aa144eec784081357","m":"audio/13-ethglobal-mumbai-01-0g-explained/03-2-0g-at-a-glance-the-whole-stack-in-one-sitting.json?v=4eaf1c9ec263","d":549.2,"l":"Ryan"},"library/13-ethglobal-mumbai/01-0g-explained/03-sealed-compute.md":{"u":"audio/13-ethglobal-mumbai-01-0g-explained/04-3-sealed-compute-the-kitchen-with-glass-walls.m4a?v=185445402f894dad6524441","m":"audio/13-ethglobal-mumbai-01-0g-explained/04-3-sealed-compute-the-kitchen-with-glass-walls.json?v=7666b27c74f5","d":872.0,"l":"Ryan"},"library/13-ethglobal-mumbai/01-0g-explained/04-the-router-and-the-models.md":{"u":"audio/13-ethglobal-mumbai-01-0g-explained/05-4-the-router-and-its-models-one-counter-a-hundred-kitchens.m4a?v=31b9911843851c585600234","m":"audio/13-ethglobal-mumbai-01-0g-explained/05-4-the-router-and-its-models-one-counter-a-hundred-kitchens.json?v=13a9d05ae42a","d":749.9,"l":"Ryan"},"library/13-ethglobal-mumbai/01-0g-explained/05-sealed-ears-whisper.md":{"u":"audio/13-ethglobal-mumbai-01-0g-explained/06-5-ears-whisper-on-0g-and-why-we-might-listen-on-the-laptop-i.m4a?v=313f3935a96fd6663868132","m":"audio/13-ethglobal-mumbai-01-0g-explained/06-5-ears-whisper-on-0g-and-why-we-might-listen-on-the-laptop-i.json?v=ba5c364d4322","d":519.0,"l":"Ryan"},"library/13-ethglobal-mumbai/01-0g-explained/06-the-checkpoint-laya.md":{"u":"audio/13-ethglobal-mumbai-01-0g-explained/07-6-the-checkpoint-laya-the-model-that-answers-in-percentages.m4a?v=5ad45ebc3699c5ba4622399","m":"audio/13-ethglobal-mumbai-01-0g-explained/07-6-the-checkpoint-laya-the-model-that-answers-in-percentages.json?v=b17e5d60194c","d":618.3,"l":"Ryan"},"library/13-ethglobal-mumbai/01-0g-explained/07-storage.md":{"u":"audio/13-ethglobal-mumbai-01-0g-explained/08-7-the-archive-that-keeps-fingerprints-0g-storage.m4a?v=a6d3649774eea0973515199","m":"audio/13-ethglobal-mumbai-01-0g-explained/08-7-the-archive-that-keeps-fingerprints-0g-storage.json?v=a3eaf8046e6e","d":471.2,"l":"Ryan"},"library/13-ethglobal-mumbai/01-0g-explained/08-chain-and-agentic-id.md":{"u":"audio/13-ethglobal-mumbai-01-0g-explained/09-8-the-notice-board-and-the-robot-s-id-card-0g-chain-and-agen.m4a?v=22a1e49cf21cf4c82388291","m":"audio/13-ethglobal-mumbai-01-0g-explained/09-8-the-notice-board-and-the-robot-s-id-card-0g-chain-and-agen.json?v=b9b7577409cf","d":317.3,"l":"Ryan"},"library/13-ethglobal-mumbai/01-0g-explained/09-proof-you-can-check.md":{"u":"audio/13-ethglobal-mumbai-01-0g-explained/10-9-proof-you-can-check-how-a-sealed-answer-is-actually-verifi.m4a?v=f37d076f97e2b7cc4841652","m":"audio/13-ethglobal-mumbai-01-0g-explained/10-9-proof-you-can-check-how-a-sealed-answer-is-actually-verifi.json?v=28de311d1bd2","d":645.7,"l":"Ryan"},"library/13-ethglobal-mumbai/01-0g-explained/10-who-won-on-0g.md":{"u":"audio/13-ethglobal-mumbai-01-0g-explained/11-10-who-won-on-0g-before-us-and-how.m4a?v=43181b9479962f556735145","m":"audio/13-ethglobal-mumbai-01-0g-explained/11-10-who-won-on-0g-before-us-and-how.json?v=be5888ad4c32","d":898.8,"l":"Ryan"},"library/13-ethglobal-mumbai/01-0g-explained/11-the-ones-that-did-not-place.md":{"u":"audio/13-ethglobal-mumbai-01-0g-explained/12-11-the-ones-that-did-not-place-and-why.m4a?v=6ce151817a458ed84186014","m":"audio/13-ethglobal-mumbai-01-0g-explained/12-11-the-ones-that-did-not-place-and-why.json?v=07979181adaa","d":562.2,"l":"Ryan"},"library/13-ethglobal-mumbai/01-0g-explained/12-creative-uses.md":{"u":"audio/13-ethglobal-mumbai-01-0g-explained/13-12-creative-uses-0g-did-not-plan-for.m4a?v=ff5e2b5784adaf002833412","m":"audio/13-ethglobal-mumbai-01-0g-explained/13-12-creative-uses-0g-did-not-plan-for.json?v=83f7ae8fe808","d":378.2,"l":"Ryan"},"library/13-ethglobal-mumbai/01-0g-explained/13-the-mumbai-0g-tracks.md":{"u":"audio/13-ethglobal-mumbai-01-0g-explained/14-13-the-mumbai-0g-tracks-line-by-line.m4a?v=74464579676b10125407769","m":"audio/13-ethglobal-mumbai-01-0g-explained/14-13-the-mumbai-0g-tracks-line-by-line.json?v=436eaea2d4d2","d":722.5,"l":"Ryan"},"library/13-ethglobal-mumbai/01-0g-explained/14-ethereum-foundation-and-crops.md":{"u":"audio/13-ethglobal-mumbai-01-0g-explained/15-14-the-ethereum-foundation-and-crops-our-second-sponsor.m4a?v=926c09fde577ec655778974","m":"audio/13-ethglobal-mumbai-01-0g-explained/15-14-the-ethereum-foundation-and-crops-our-second-sponsor.json?v=a3ccfd3d6cab","d":773.9,"l":"Ryan"},"library/13-ethglobal-mumbai/01-0g-explained/15-anon-rpc-and-the-alt-mempool.md":{"u":"audio/13-ethglobal-mumbai-01-0g-explained/16-15-ef-s-two-tools-anon-rpc-and-the-alternative-mempool.m4a?v=33be3cd5ab5b1c4c4051044","m":"audio/13-ethglobal-mumbai-01-0g-explained/16-15-ef-s-two-tools-anon-rpc-and-the-alternative-mempool.json?v=0366430d6ebc","d":541.5,"l":"Ryan"},"library/13-ethglobal-mumbai/01-0g-explained/16-our-project-the-sealed-tutor.md":{"u":"audio/13-ethglobal-mumbai-01-0g-explained/17-16-our-project-the-tutor-that-points-and-keeps-your-secrets.m4a?v=bf07469b77cd7f8d6413659","m":"audio/13-ethglobal-mumbai-01-0g-explained/17-16-our-project-the-tutor-that-points-and-keeps-your-secrets.json?v=7d1cf3cc9b67","d":862.8,"l":"Ryan"},"library/13-ethglobal-mumbai/01-0g-explained/17-browser-first-then-desktop.md":{"u":"audio/13-ethglobal-mumbai-01-0g-explained/18-17-browser-first-then-the-whole-desktop.m4a?v=ab27800017fc027d3512304","m":"audio/13-ethglobal-mumbai-01-0g-explained/18-17-browser-first-then-the-whole-desktop.json?v=1bddd0e9f06c","d":468.1,"l":"Ryan"},"library/13-ethglobal-mumbai/01-0g-explained/18-where-the-seconds-go.md":{"u":"audio/13-ethglobal-mumbai-01-0g-explained/19-18-where-the-seconds-go-and-how-to-win-them-back.m4a?v=5f5e9dd9b4abe51a3645817","m":"audio/13-ethglobal-mumbai-01-0g-explained/19-18-where-the-seconds-go-and-how-to-win-them-back.json?v=628e0e8e16b2","d":487.9,"l":"Ryan"},"library/13-ethglobal-mumbai/01-0g-explained/19-the-36-hours.md":{"u":"audio/13-ethglobal-mumbai-01-0g-explained/20-19-the-36-hours-decided-before-the-clock-starts.m4a?v=ad0b231a753544a92414471","m":"audio/13-ethglobal-mumbai-01-0g-explained/20-19-the-36-hours-decided-before-the-clock-starts.json?v=c97ea1545790","d":324.1,"l":"Ryan"},"library/13-ethglobal-mumbai/01-0g-explained/20-field-guide.md":{"u":"audio/13-ethglobal-mumbai-01-0g-explained/21-20-the-field-guide-every-gotcha-in-one-place.m4a?v=2988c325bda1f7616513222","m":"audio/13-ethglobal-mumbai-01-0g-explained/21-20-the-field-guide-every-gotcha-in-one-place.json?v=96f406e9f2c3","d":866.3,"l":"Ryan"},"library/13-ethglobal-mumbai/01-0g-explained/21-links-and-glossary.md":{"u":"audio/13-ethglobal-mumbai-01-0g-explained/22-21-links-and-glossary.m4a?v=c36d956f858895eb2623080","m":"audio/13-ethglobal-mumbai-01-0g-explained/22-21-links-and-glossary.json?v=07442e59d9a5","d":353.6,"l":"Ryan"},"library/14-funnelstory/01-the-funnelstory-book/00-start-here.md":{"u":"audio/14-funnelstory-01-the-funnelstory-book/01-start-here.m4a?v=e49cd990cf1fc4572798746","m":"audio/14-funnelstory-01-the-funnelstory-book/01-start-here.json?v=8bb9bed359d0","d":375.9,"l":"Ryan"},"library/14-funnelstory/01-the-funnelstory-book/01-the-company/01-what-funnelstory-sells.md":{"u":"audio/14-funnelstory-01-the-funnelstory-book/02-what-funnelstory-sells-and-why-you-are-there.m4a?v=5db1917293c547b53939197","m":"audio/14-funnelstory-01-the-funnelstory-book/02-what-funnelstory-sells-and-why-you-are-there.json?v=80413fa07c60","d":529.2,"l":"Ryan"},"library/14-funnelstory/01-the-funnelstory-book/01-the-company/02-the-world-of-post-sales.md":{"u":"audio/14-funnelstory-01-the-funnelstory-book/03-the-world-the-customer-lives-in.m4a?v=00776cf304f3a15e3738391","m":"audio/14-funnelstory-01-the-funnelstory-book/03-the-world-the-customer-lives-in.json?v=c27895cede07","d":505.9,"l":"Ryan"},"library/14-funnelstory/01-the-funnelstory-book/01-the-company/03-the-big-idea-get-set-go.md":{"u":"audio/14-funnelstory-01-the-funnelstory-book/04-the-big-idea-give-the-agent-a-foundation.m4a?v=1d4d0f4bff4e6de23630343","m":"audio/14-funnelstory-01-the-funnelstory-book/04-the-big-idea-give-the-agent-a-foundation.json?v=4ae7af3a684c","d":485.0,"l":"Ryan"},"library/14-funnelstory/01-the-funnelstory-book/02-how-it-works/01-from-their-systems-to-a-signal.md":{"u":"audio/14-funnelstory-01-the-funnelstory-book/05-from-their-systems-to-a-signal.m4a?v=339d26f3a43daa184021298","m":"audio/14-funnelstory-01-the-funnelstory-book/05-from-their-systems-to-a-signal.json?v=f6aeddba805c","d":541.2,"l":"Ryan"},"library/14-funnelstory/01-the-funnelstory-book/02-how-it-works/02-labels-topics-sentiment-impact.md":{"u":"audio/14-funnelstory-01-the-funnelstory-book/06-labels-topics-sentiment-and-impact.m4a?v=12a621732d66b4f34553258","m":"audio/14-funnelstory-01-the-funnelstory-book/06-labels-topics-sentiment-and-impact.json?v=39e7311de984","d":610.3,"l":"Ryan"},"library/14-funnelstory/01-the-funnelstory-book/02-how-it-works/03-prediction-and-the-score.md":{"u":"audio/14-funnelstory-01-the-funnelstory-book/07-prediction-how-a-score-is-made-and-why-it-can-be-zero-on-a-h.m4a?v=2f7b637ca8dea4c33806585","m":"audio/14-funnelstory-01-the-funnelstory-book/07-prediction-how-a-score-is-made-and-why-it-can-be-zero-on-a-h.json?v=160d2ae90a71","d":509.9,"l":"Ryan"},"library/14-funnelstory/01-the-funnelstory-book/02-how-it-works/04-needle-movers.md":{"u":"audio/14-funnelstory-01-the-funnelstory-book/08-needle-movers-the-early-warning-and-its-life.m4a?v=cbfc700722985cf73781746","m":"audio/14-funnelstory-01-the-funnelstory-book/08-needle-movers-the-early-warning-and-its-life.json?v=825ae33832d8","d":506.9,"l":"Ryan"},"library/14-funnelstory/01-the-funnelstory-book/02-how-it-works/05-the-dossier-and-memory.md":{"u":"audio/14-funnelstory-01-the-funnelstory-book/09-the-account-dossier-the-product-s-memory.m4a?v=8972b914ecb6d8833333386","m":"audio/14-funnelstory-01-the-funnelstory-book/09-the-account-dossier-the-product-s-memory.json?v=74fe5de091ea","d":446.8,"l":"Ryan"},"library/14-funnelstory/01-the-funnelstory-book/02-how-it-works/06-the-semantic-database-and-sql.md":{"u":"audio/14-funnelstory-01-the-funnelstory-book/10-the-semantic-database-sql-that-returns-nothing.m4a?v=f00d3f1aa38377643800212","m":"audio/14-funnelstory-01-the-funnelstory-book/10-the-semantic-database-sql-that-returns-nothing.json?v=a8acba0a9199","d":509.0,"l":"Ryan"},"library/14-funnelstory/01-the-funnelstory-book/02-how-it-works/07-the-codebase-and-its-law.md":{"u":"audio/14-funnelstory-01-the-funnelstory-book/11-the-codebase-and-the-law-that-governs-it.m4a?v=2ecf019747394db76093833","m":"audio/14-funnelstory-01-the-funnelstory-book/11-the-codebase-and-the-law-that-governs-it.json?v=4ca50a6bba22","d":820.9,"l":"Ryan"},"library/14-funnelstory/01-the-funnelstory-book/03-agents-and-your-craft/01-two-kinds-of-agent.md":{"u":"audio/14-funnelstory-01-the-funnelstory-book/12-two-kinds-of-agent.m4a?v=412de20d2fb5a6df2321289","m":"audio/14-funnelstory-01-the-funnelstory-book/12-two-kinds-of-agent.json?v=f570bb4fa8c3","d":311.2,"l":"Ryan"},"library/14-funnelstory/01-the-funnelstory-book/03-agents-and-your-craft/02-anatomy-of-a-flow.md":{"u":"audio/14-funnelstory-01-the-funnelstory-book/13-anatomy-of-a-flow.m4a?v=fd6417c2dc6324d63948037","m":"audio/14-funnelstory-01-the-funnelstory-book/13-anatomy-of-a-flow.json?v=535eae57bf8a","d":530.1,"l":"Ryan"},"library/14-funnelstory/01-the-funnelstory-book/03-agents-and-your-craft/03-limits-and-test-mode.md":{"u":"audio/14-funnelstory-01-the-funnelstory-book/14-the-size-limits-and-test-mode.m4a?v=5b2058c31145f8343632570","m":"audio/14-funnelstory-01-the-funnelstory-book/14-the-size-limits-and-test-mode.json?v=36d64b8203dc","d":489.5,"l":"Ryan"},"library/14-funnelstory/01-the-funnelstory-book/03-agents-and-your-craft/04-the-draft-gate.md":{"u":"audio/14-funnelstory-01-the-funnelstory-book/15-the-draft-gate.m4a?v=6360f18e22fa895f3519455","m":"audio/14-funnelstory-01-the-funnelstory-book/15-the-draft-gate.json?v=c6d2ffde2568","d":472.2,"l":"Ryan"},"library/14-funnelstory/01-the-funnelstory-book/03-agents-and-your-craft/05-configuring-a-customer.md":{"u":"audio/14-funnelstory-01-the-funnelstory-book/16-configuring-a-customer.m4a?v=6e35fc5825ecac192867928","m":"audio/14-funnelstory-01-the-funnelstory-book/16-configuring-a-customer.json?v=4bfd0db75d06","d":385.2,"l":"Ryan"},"library/14-funnelstory/01-the-funnelstory-book/03-agents-and-your-craft/06-where-the-output-lands.md":{"u":"audio/14-funnelstory-01-the-funnelstory-book/17-where-the-output-lands.m4a?v=467f588c2836be1c3291098","m":"audio/14-funnelstory-01-the-funnelstory-book/17-where-the-output-lands.json?v=8d1d9f519a21","d":441.4,"l":"Ryan"},"library/14-funnelstory/01-the-funnelstory-book/03-agents-and-your-craft/07-did-anyone-use-it.md":{"u":"audio/14-funnelstory-01-the-funnelstory-book/18-did-anyone-use-it.m4a?v=45db9a404224a2472968705","m":"audio/14-funnelstory-01-the-funnelstory-book/18-did-anyone-use-it.json?v=5d1c9208307d","d":399.1,"l":"Ryan"},"library/14-funnelstory/01-the-funnelstory-book/04-the-customers/00-how-to-read-a-customer.md":{"u":"audio/14-funnelstory-01-the-funnelstory-book/19-how-to-read-a-customer.m4a?v=4454467437dc15a04089765","m":"audio/14-funnelstory-01-the-funnelstory-book/19-how-to-read-a-customer.json?v=fb1d15f16040","d":549.4,"l":"Ryan"},"library/14-funnelstory/01-the-funnelstory-book/04-the-customers/01-greyorange-the-customer.md":{"u":"audio/14-funnelstory-01-the-funnelstory-book/20-greyorange-the-customer.m4a?v=42519029a0d7532d4789804","m":"audio/14-funnelstory-01-the-funnelstory-book/20-greyorange-the-customer.json?v=641a2a8dc8f0","d":639.0,"l":"Ryan"},"library/14-funnelstory/01-the-funnelstory-book/04-the-customers/02-greyorange-the-alert-and-filing-agents.md":{"u":"audio/14-funnelstory-01-the-funnelstory-book/21-greyorange-the-alert-agent-and-the-filing-agent.m4a?v=55c62cec8fa6796d5606019","m":"audio/14-funnelstory-01-the-funnelstory-book/21-greyorange-the-alert-agent-and-the-filing-agent.json?v=4968de1789e9","d":751.9,"l":"Ryan"},"library/14-funnelstory/01-the-funnelstory-book/04-the-customers/03-greyorange-decks-sops-and-the-rest.md":{"u":"audio/14-funnelstory-01-the-funnelstory-book/22-greyorange-the-decks-the-checklists-and-the-rest.m4a?v=c46fb35bddeb57393748426","m":"audio/14-funnelstory-01-the-funnelstory-book/22-greyorange-the-decks-the-checklists-and-the-rest.json?v=5cb60595e656","d":500.9,"l":"Ryan"},"library/14-funnelstory/01-the-funnelstory-book/04-the-customers/04-trellix.md":{"u":"audio/14-funnelstory-01-the-funnelstory-book/23-trellix-the-account-that-audits-the-score.m4a?v=224f80a68c9628b63673874","m":"audio/14-funnelstory-01-the-funnelstory-book/23-trellix-the-account-that-audits-the-score.json?v=1a58fa973fd6","d":492.8,"l":"Ryan"},"library/14-funnelstory/01-the-funnelstory-book/04-the-customers/05-showpad-and-brainshark.md":{"u":"audio/14-funnelstory-01-the-funnelstory-book/24-showpad-and-brainshark-the-feeds-that-went-quiet.m4a?v=c02a112294591c793855891","m":"audio/14-funnelstory-01-the-funnelstory-book/24-showpad-and-brainshark-the-feeds-that-went-quiet.json?v=0149ee030ce7","d":516.1,"l":"Ryan"},"library/14-funnelstory/01-the-funnelstory-book/04-the-customers/06-descope.md":{"u":"audio/14-funnelstory-01-the-funnelstory-book/25-descope-customer-and-supplier-at-once.m4a?v=e450272663c7d26d3386402","m":"audio/14-funnelstory-01-the-funnelstory-book/25-descope-customer-and-supplier-at-once.json?v=f5ab14c05b06","d":452.9,"l":"Ryan"},"library/14-funnelstory/01-the-funnelstory-book/04-the-customers/07-docusign.md":{"u":"audio/14-funnelstory-01-the-funnelstory-book/26-docusign-two-hops-away.m4a?v=78b3fe7227b190243773750","m":"audio/14-funnelstory-01-the-funnelstory-book/26-docusign-two-hops-away.json?v=191a9d260db2","d":504.4,"l":"Ryan"},"library/14-funnelstory/01-the-funnelstory-book/04-the-customers/08-the-smaller-accounts.md":{"u":"audio/14-funnelstory-01-the-funnelstory-book/27-the-smaller-accounts-one-story-each.m4a?v=db145f89c70c563f2852255","m":"audio/14-funnelstory-01-the-funnelstory-book/27-the-smaller-accounts-one-story-each.json?v=4242f20e569a","d":381.9,"l":"Ryan"},"library/14-funnelstory/01-the-funnelstory-book/05-people-and-habits/01-the-people.md":{"u":"audio/14-funnelstory-01-the-funnelstory-book/28-the-people.m4a?v=242ad975e495a9652942732","m":"audio/14-funnelstory-01-the-funnelstory-book/28-the-people.json?v=14fbd6e0462d","d":395.0,"l":"Ryan"},"library/14-funnelstory/01-the-funnelstory-book/05-people-and-habits/02-how-each-founder-hears-a-number.md":{"u":"audio/14-funnelstory-01-the-funnelstory-book/29-how-each-founder-hears-a-number.m4a?v=cc06224f5bfb22232388413","m":"audio/14-funnelstory-01-the-funnelstory-book/29-how-each-founder-hears-a-number.json?v=dace49fb25c5","d":322.6,"l":"Ryan"},"library/14-funnelstory/01-the-funnelstory-book/05-people-and-habits/03-the-job-and-what-done-means.md":{"u":"audio/14-funnelstory-01-the-funnelstory-book/30-the-job-and-what-done-means.m4a?v=b43a9d82414f10db3013235","m":"audio/14-funnelstory-01-the-funnelstory-book/30-the-job-and-what-done-means.json?v=0484f0427507","d":403.4,"l":"Ryan"},"library/14-funnelstory/01-the-funnelstory-book/06-back-of-the-book/01-glossary.md":{"u":"audio/14-funnelstory-01-the-funnelstory-book/31-glossary-in-plain-english.m4a?v=87e2d2317a4be4dd4859830","m":"audio/14-funnelstory-01-the-funnelstory-book/31-glossary-in-plain-english.json?v=3433d537960d","d":653.6,"l":"Ryan"},"library/14-funnelstory/01-the-funnelstory-book/06-back-of-the-book/02-your-work-so-far.md":{"u":"audio/14-funnelstory-01-the-funnelstory-book/32-your-work-so-far-mapped-to-the-chapters-that-explain-it.m4a?v=0d6a98bf8bb1b2522806716","m":"audio/14-funnelstory-01-the-funnelstory-book/32-your-work-so-far-mapped-to-the-chapters-that-explain-it.json?v=ae7cbaccae37","d":376.8,"l":"Ryan"},"library/14-funnelstory/01-the-funnelstory-book/06-back-of-the-book/03-all-the-check-questions.md":{"u":"audio/14-funnelstory-01-the-funnelstory-book/33-all-the-check-questions-in-one-place.m4a?v=5ac9177c97f8ae5d2996475","m":"audio/14-funnelstory-01-the-funnelstory-book/33-all-the-check-questions-in-one-place.json?v=b81e9359f463","d":407.2,"l":"Ryan"},"library/14-funnelstory/01-the-funnelstory-book/06-back-of-the-book/04-image-shopping-list.md":{"u":"audio/14-funnelstory-01-the-funnelstory-book/34-image-shopping-list.m4a?v=aca0509d04100d524765329","m":"audio/14-funnelstory-01-the-funnelstory-book/34-image-shopping-list.json?v=ce6dd103df40","d":642.0,"l":"Ryan"},"library/14-funnelstory/01-the-funnelstory-book/06-back-of-the-book/05-what-this-book-does-not-know.md":{"u":"audio/14-funnelstory-01-the-funnelstory-book/35-what-this-book-does-not-know.m4a?v=57b00161e331267f1471430","m":"audio/14-funnelstory-01-the-funnelstory-book/35-what-this-book-does-not-know.json?v=6ec3b639b8ef","d":198.8,"l":"Ryan"}};         // chapter id -> {u,m,d,l}: studio audio made on the Mac (tools/narrate)
-const BUILD_ID = "f4ee50e24f";
+const BUILD_ID = "3ab5285dce";
 const OFFLINE_CACHE = "library-offline-v9";
 const AUDIO_CACHE = "library-audio-v1";     // saved studio audio: its own cache, so updates never delete it
 const SHARE_INBOX = "library-share-inbox";
@@ -1513,6 +1533,8 @@ function routeNow(h){
     const b=BOOKS[h.startsWith("#s/")?h.slice(5):h.slice(3)];
     if(b){navTab="lib";showView("toc");renderToc(b);window.scrollTo(0,0);return;}
   }
+  if(h==="#find"&&!share){navTab="find";showView("toc");renderFindPage();window.scrollTo(0,0);return;}
+  if(h==="#audio"&&!share){navTab="lib";showView("toc");renderNarrPage();window.scrollTo(0,0);return;}
   if(h==="#search"&&!share){navTab="search";showView("toc");renderSearchPage();window.scrollTo(0,0);return;}
   if(h==="#n"&&!share){navTab="notebook";showView("toc");renderNotebookPage();window.scrollTo(0,0);return;}
   if(h.startsWith("#h/")){
@@ -1891,6 +1913,8 @@ function renderHome(){
   if(IS_MOBILE&&IMPORT_OK&&!ui.hideImportTip)
     h+=`<div class="hint"><span>📥</span><span><b>Import from this phone:</b> Import a book → pick an <b>.epub</b> from Files. It is converted here and kept on this device only.</span><button id="hideImportTip" title="Dismiss">✕</button></div>`;
   h+=`<div class="tools-row">
+    <button id="btnFind" title="Search 60,000 free books and add them with one tap">🧭 Discover free books</button>
+    <button id="btnAudio" title="Have your Mac read a book aloud, and listen here">🎙 Audiobooks</button>
     <button id="btnImportBook" title="Add an .epub / .md / .txt from this device — it is converted here, in the browser, and stored on this device only">📥 Import a book</button>
     <button id="btnPaste" title="Paste an article, notes or a chapter — it becomes a book on this device">📋 Paste text</button>
     <button id="btnSync" title="Keep your place, highlights, bookmarks, words and stats the same on every device">${syncLabel()}</button>
@@ -1932,6 +1956,8 @@ function renderHome(){
     $("importFile").click();});
   $("btnHelp").addEventListener("click",toggleHelp);
   $("btnPaste").addEventListener("click",pasteBook);
+  $("btnFind").addEventListener("click",()=>nav("#find"));
+  $("btnAudio").addEventListener("click",()=>nav("#audio"));
   $("btnSync").addEventListener("click",syncSetup);
   if($("dailyHl"))$("dailyHl").addEventListener("click",e=>{
     if(e.target.closest(".x")){ui.dailyHidden=todayKey();store.set("ui",ui);$("dailyHl").remove();return;}
@@ -2246,8 +2272,9 @@ function renderToc(b){
     <span>${p>=.95?"Read again":(p>0?"Continue reading":"Start reading")}</span></button>
   <div class="toc-actions">
     <button id="tocListen" data-listen="${esc(resume.id)}" title="Open ${esc(resume.title)} and start reading it aloud">🎧 Listen</button>
+    ${share?"":`<button id="tocNarr" title="Your Mac reads this book aloud; the chapters land on this device">🎙 Make audiobook</button>`}
     ${b.podcast&&!share?`<button id="tocPodcast" title="This book as a podcast — follow it in Apple Podcasts or any podcast app">🎙 Podcast</button>`:""}
-    ${bookHasStudio(b)&&canSaveAudio()?`<button id="tocSaveAudio" title="Download every chapter of this audiobook to this device, so it plays with no signal">⬇ Save audio</button>`:""}
+    ${studioUrls(b).length&&canSaveAudio()?`<button id="tocSaveAudio" title="Download every chapter of this audiobook to this device, so it plays with no signal">⬇ Save audio</button>`:""}
   </div>
   <p class="upnext">${p>=.95?"Start over · ":"Up next · "}${esc(resume.title)}</p>
   ${p>0&&p<.95&&b.chapters.length>1?`<button class="secondary" data-ch="${esc(CHAPTERS[b.chapters[0]].id)}" data-top="1">Read from the beginning</button>`:""}`;
@@ -2328,6 +2355,7 @@ function renderToc(b){
     if(ttsUsesAudio())audioHold();else ttsUnlock();
     pendingListen=true;nav(chHash(e.currentTarget.dataset.listen));
   });
+  if($("tocNarr"))$("tocNarr").addEventListener("click",()=>narrAsk(b));
   if($("tocPodcast"))$("tocPodcast").addEventListener("click",()=>podcastMenu(b));
   if($("tocSaveAudio")){const btn=$("tocSaveAudio");
     if(audioSaving===b.id)btn.textContent="⬇ Saving…";
@@ -2736,8 +2764,9 @@ let liveFailed=false, studioFailed=false;
    shipped with the site: the phone only plays it, so it starts at once, seeks
    anywhere and works offline. It is the default wherever it exists; a chapter
    without it is read live. */
-function studioFor(i){const c=CHAPTERS[i];return (c&&!studioFailed&&NARRATED[c.id])||null;}
-function bookHasStudio(b){return !!b&&b.chapters.some(i=>!!NARRATED[CHAPTERS[i].id]);}
+const recordingOf=id=>myAudio[id]||NARRATED[id]||null;   // one made for you wins over the one shipped with the site
+function studioFor(i){const c=CHAPTERS[i];return (c&&!studioFailed&&recordingOf(c.id))||null;}
+function bookHasStudio(b){return !!b&&b.chapters.some(i=>!!recordingOf(CHAPTERS[i].id));}
 function ttsVoiceId(){
   if(S.ttsVoice)return S.ttsVoice;
   if(studioFor(cur))return "studio";
@@ -2758,7 +2787,7 @@ function ttsLoadVoices(){
   let h="";
   const c=CHAPTERS[cur],b=c&&bookOf(c);
   if(bookHasStudio(b)){
-    const n=studioFor(cur)||NARRATED[CHAPTERS[b.chapters.find(i=>NARRATED[CHAPTERS[i].id])].id];
+    const n=studioFor(cur)||recordingOf(CHAPTERS[b.chapters.find(i=>recordingOf(CHAPTERS[i].id))].id);
     h+=`<optgroup label="Studio — made on the Mac"><option value="studio">${esc(n.l)} · studio</option></optgroup>`;
   }
   h+=`<optgroup label="Live — made on this device as you listen">`;
@@ -3243,7 +3272,9 @@ async function saveBookAudio(b,btn){
 }
 function studioFail(from,err){
   console.error("studio",err);
-  studioFailed=true; // this visit only
+  const mine=myAudio[(CHAPTERS[cur]||{}).id];
+  if(mine){delete myAudio[CHAPTERS[cur].id];store.set("myAudio",myAudio);} // the phone let go of the file: it is fetched again, see narrFetch
+  else studioFailed=true; // this visit only
   audioStop();
   const a=$("ttsAudio");a._studio="";
   toast("The studio audio didn't load (" +String(err&&err.message||err).slice(0,60)+"). "+liveLabel()+" reads this chapter live instead.");
@@ -3261,6 +3292,7 @@ function ttsSpeakStudio(i){
     clearTimeout(slow);
     if(epoch!==kEpoch||!ttsSpeaking)return;
     liveNote("");
+    if(myAudio[CHAPTERS[cur].id]&&map.words&&map.words!==ttsT.texts.length){studioFail(i,new Error("the text has changed since it was recorded"));return;}
     a.onended=()=>{ if(epoch!==kEpoch||!ttsSpeaking)return; ttsChapterEnded(); };
     a.ontimeupdate=null;
     const start=()=>{
@@ -5089,6 +5121,7 @@ $("bottomNav").addEventListener("click",e=>{
   const b=e.target.closest("[data-tab]");if(!b)return;
   const t=b.dataset.tab;
   if(t==="lib")goHome();
+  else if(t==="find")nav("#find");
   else if(t==="search")nav("#search");
   else if(t==="notebook")nav("#n");
   else if(t==="stats")nav("#stats");
@@ -5644,7 +5677,7 @@ function rebuildQuickOpen(){
       QK_ITEMS.push({type:"ch",id:c.id,title:c.title,sub:b.title,
         key:(c.title+" "+b.title).toLowerCase()});});
   }));
-  [["#n","Notebook"],["#v","Vocabulary book"],["#stats","Reading stats"],["#search","Search every book"]].forEach(([h,t])=>
+  [["#find","Discover free books"],["#audio","Audiobooks"],["#n","Notebook"],["#v","Vocabulary book"],["#stats","Reading stats"],["#search","Search every book"]].forEach(([h,t])=>
     QK_ITEMS.push({type:"page",id:h,title:t,sub:"Page",key:t.toLowerCase()}));
 }
 rebuildQuickOpen();
@@ -6258,6 +6291,7 @@ function htmlToMd(doc,ctx){
       if(t==="a"){
         const href=n.getAttribute("href")||"",inner=inline(n).trim();
         if(!inner)return;
+        if(/noteref/.test(n.getAttribute("epub:type")||"")&&/^\d+$/.test(inner)){s+=`[^${inner}]`;return;}
         if(/^(https?:|mailto:)/i.test(href))s+=`[${inner}](${href})`;
         else if(/note|fn/.test(cls)&&/^\d+$/.test(inner))s+=`[^${inner}]`;
         else s+=inner;   // internal EPUB link: keep the words, drop the pointer
@@ -6283,7 +6317,7 @@ function htmlToMd(doc,ctx){
     const alt=(n.getAttribute("alt")||"").replace(/[\[\]]/g,"").trim();
     const key=pathJoin(ctx.base,src);
     const data=ctx.images.get(key);
-    if(!data)return alt?`*[image: ${alt}]*`:"";
+    if(!data)return alt&&!/\.(jpe?g|png|gif)\b/i.test(alt)?`*[image: ${alt}]*`:"";
     return `![${alt}](${data})`;
   }
   function headingLevel(el){
@@ -6403,7 +6437,7 @@ const IMG_MIME={jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",gif:"image/gi
 
 /* ---------- EPUB ---------- */
 async function parseEpub(buf,fileName,progressCb){
-  const zip=await zipEntries(buf);
+  const zip=buf.names?buf:await zipEntries(buf);   // a .epub, or something that answers like one (getStandard)
   // InDesign scrambles embedded fonts in perfectly open EPUBs; only locked text is DRM
   if(zip.has("META-INF/encryption.xml")&&[...new DOMParser().parseFromString(await zip.text("META-INF/encryption.xml"),"application/xml")
       .getElementsByTagName("*")].some(e=>e.localName==="EncryptionMethod"&&e.parentElement.localName==="EncryptedData"
@@ -6437,7 +6471,7 @@ async function parseEpub(buf,fileName,progressCb){
   const spine=byLocal(opf,"itemref")
     .filter(r=>(r.getAttribute("linear")||"yes")!=="no")
     .map(r=>manifest.get(r.getAttribute("idref"))).filter(Boolean)
-    .filter(it=>/html|xml/.test(it.type)&&!/\bnav\b/.test(it.props));
+    .filter(it=>/html|xml/.test(it.type)&&!/\bnav\b/.test(it.props)&&!(zip.skip&&zip.skip.test(it.href)));
   if(!spine.length)throw new Error("EPUB has an empty spine");
   // 3. TOC: nav.xhtml (EPUB3) or NCX (EPUB2) → ordered [{href, title, depth}]
   let toc=[];
@@ -6565,7 +6599,7 @@ async function parseEpub(buf,fileName,progressCb){
         const m=body.match(/^(?:#{1,6}\s+(.+)|\*\*([^*\n]+)\*\*)\s*(?:\n|$)/);
         if(!m)break;
         const line=norm(m[1]||m[2]);
-        if(line&&tn.includes(line)&&line.length>=3)body=body.slice(m[0].length).replace(/^\n+/,"");
+        if(line&&(line===tn||tn.includes(line)&&line.length>=3))body=body.slice(m[0].length).replace(/^\n+/,"");
         else break;
       }
       if(!/^#\s/.test(body))body="# "+t+"\n\n"+body;
@@ -6663,7 +6697,7 @@ function textToMarkdown(text){
   const paras=text.split(/\n\s*\n/).map(p=>p.replace(/[ \t]*\n[ \t]*/g," ").trim()).filter(Boolean);
   return paras.map(p=>{
     // ALL CAPS short lines or "Chapter N" lines become headings
-    if(p.length<80&&(/^(chapter|part|book|section)\b/i.test(p)||(p===p.toUpperCase()&&/[A-Z]{3}/.test(p))))return "# "+p.replace(/\s+/g," ");
+    if(p.length<80&&!/^['"“‘]|[,;]$/.test(p)&&(/^(chapter|part|book|section)\s+([\divxlc]+\b|the\b|one|two|three|four|five|six|seven|eight|nine|ten)/i.test(p)||(p===p.toUpperCase()&&/[A-Z]{3}/.test(p))))return "# "+p.replace(/\s+/g," ");
     return p;
   }).join("\n\n");
 }
@@ -6695,14 +6729,8 @@ async function importFiles(files){
         if(/\.txt$/i.test(f.name))text=textToMarkdown(text);
         rec=splitMarkdownBook(text,f.name.replace(/\.(md|markdown|txt)$/i,"").replace(/[_-]+/g," "));
       }
-      rec.id="local/"+slugify(rec.title)+"-"+Math.random().toString(36).slice(2,7);
-      // same title already imported? replace it instead of piling up copies
-      const dup=localBooks.find(b=>b.title.toLowerCase()===rec.title.toLowerCase()&&(b.author||"").toLowerCase()===(rec.author||"").toLowerCase());
-      if(dup){rec.id=dup.id;}
-      rec.added=Date.now();
       setImportStatus(`Saving ${rec.title}…`);
-      await idbPut(rec);
-      added++;lastId=rec.id;
+      lastId=await storeBook(rec);added++;
     }catch(err){
       console.error("import failed",err);
       const why=String(err.message||err);
@@ -6711,7 +6739,6 @@ async function importFiles(files){
   }
   importBusy=false;setImportStatus("");
   if(added){
-    await loadLocalBooks();rebuildQuickOpen();
     if(!home.classList.contains("hidden"))renderHome();
     const b=BOOKS[lastId];
     toast(added===1&&b?`“${b.title}” added — ${b.chapters.length} chapters`:`${added} books added`,
@@ -6759,6 +6786,447 @@ async function intakeSharedFiles(){
     });
   }
 }
+
+/* ================= discover: free books, found and imported here =================
+   Two libraries whose files any page may read, so a phone can fetch a book by
+   itself: Standard Ebooks (carefully edited classics) and Project Gutenberg (as
+   mirrored on GitHub by GITenberg). catalog/*.json lists them
+   (tools/build-catalog.py) and is loaded when this page is opened. Old scans from
+   the Internet Archive are searched live. A book lands on the "On this device"
+   shelf like any import. */
+const RAW="https://raw.githubusercontent.com/";
+let CAT=null, catFull=null, catLoading=null;   // picks.json; every book, prepared for searching
+let findQ="", findShelf=-1, findMax=40;
+const getting=new Map();                       // source id -> what is happening, for the button
+const srcOf=b=>b.se?"se:"+b.se:b.ia?"ia:"+b.ia:"pg:"+b.pg;
+const pgBook=r=>({pg:r[0],repo:r[1],title:r[2],author:r[3],shelves:r[4],rank:r[5]});
+const seBook=r=>({se:r[0],title:r[1],author:r[2],rank:4});
+/* the usual repo name of a title; the same rule as repo_of in tools/build-catalog.py */
+const pgRepo=b=>(b.repo||b.title.replace(/[^A-Za-z0-9.]+/g,"-").replace(/^-|-$/g,"").slice(0,100))+"_"+b.pg;
+const fold=s=>s.normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[’‘']/g,"");
+const haveBook=src=>{const r=localBooks.find(x=>x.src===src);return r?BOOKS[r.id]:null;};
+async function catGet(name){
+  const r=await fetch("catalog/"+name);
+  if(!r.ok)throw new Error("catalogue "+r.status);
+  return r.json();
+}
+async function catPicks(){
+  if(!CAT){CAT=await catGet("picks.json");CAT.by=new Map([...CAT.popular,...CAT.more].map(r=>[r[0],r]));}
+  return CAT;
+}
+/* the whole list: 60,000 books, 2 MB on the wire, once per visit */
+function catAll(){
+  if(!catLoading)catLoading=Promise.all([catPicks(),catGet("books.json")]).then(([c,all])=>{
+    catFull=[...c.se.map(seBook),...all.pg.map(pgBook)];
+    catFull.forEach(b=>{b.t=fold(b.title);b.k=b.t+" "+fold(b.author);});
+    return catFull;
+  }).catch(e=>{catLoading=null;throw e;});
+  return catLoading;
+}
+function findBooks(q){
+  const toks=fold(q).split(/\s+/).filter(Boolean),phrase=toks.join(" "),out=[];
+  for(const b of catFull){
+    if(!toks.every(t=>b.k.includes(t)))continue;
+    let s=b.rank*6;
+    if(b.t===phrase)s+=60;else if(b.t.startsWith(phrase))s+=30;else if(b.k.includes(phrase))s+=15;
+    toks.forEach(t=>{if(new RegExp("(^|\\W)"+t.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).test(b.k))s+=5;});
+    out.push([s-Math.min(9,b.t.length/20),b]);
+  }
+  return out.sort((x,y)=>y[0]-x[0]).map(x=>x[1]);
+}
+function findRow(b){
+  const src=srcOf(b),have=haveBook(src),busy=getting.get(src);
+  const from=b.se?"Standard Ebooks · edited":b.ia?`Scan${b.year?" · "+b.year:""} · may have reading errors`:"Project Gutenberg";
+  return `<div class="fbook"><div class="fcover" style="${coverStyle(b.title)}"><span>${esc((b.title.match(/[A-Za-z0-9]/)||["B"])[0].toUpperCase())}</span></div>
+    <div class="fmain"><b>${esc(b.title)}</b><span>${esc(b.author||"")}</span><small>${from}</small></div>
+    <button class="fget${have?" have":""}" data-src="${esc(src)}"${busy?" disabled":""}>${busy?esc(busy):have?"Open":"Get"}</button></div>`;
+}
+const shownFinds=new Map();   // source id -> book, for the buttons on screen
+function findList(books,empty){
+  books.forEach(b=>shownFinds.set(srcOf(b),b));
+  return books.length?books.map(findRow).join(""):`<p class="snone">${empty}</p>`;
+}
+async function renderFindPage(){
+  toc.innerHTML=`<div class="page-head"><div><h1>Discover</h1><p class="sub">Free books, straight into your library</p></div></div>
+    <div class="searchhero"><span class="sic"><svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></span>
+      <input type="search" class="searchbox" id="findBox" placeholder="Title or author…" autocomplete="off" aria-label="Find a book" value="${esc(findQ)}"></div>
+    <div class="chips" id="findChips"></div><div id="findOut"><p class="snone">Opening the catalogue…</p></div>`;
+  let t;
+  $("findBox").addEventListener("input",e=>{clearTimeout(t);t=setTimeout(()=>{findQ=e.target.value.trim();findShelf=-1;findMax=40;paintFind();},160);});
+  $("findOut").addEventListener("click",e=>{
+    const g=e.target.closest(".fget"),m=e.target.closest("[data-more]"),a=e.target.closest("[data-ia]");
+    if(g){const b=shownFinds.get(g.dataset.src),have=haveBook(g.dataset.src);have?nav(bookHash(have)):b&&getBook(b);}
+    else if(m){findMax+=60;paintFind();}
+    else if(a)findScans(a);
+  });
+  $("findChips").addEventListener("click",e=>{const b=e.target.closest("[data-shelf]");if(!b)return;
+    findShelf=findShelf===+b.dataset.shelf?-1:+b.dataset.shelf;findQ=$("findBox").value="";findMax=40;paintFind();});
+  try{await catPicks();}catch(e){if($("findOut"))$("findOut").innerHTML=`<p class="snone">The catalogue didn't load (${esc(e.message)}). It needs a connection the first time.</p>`;return;}
+  paintFind();
+}
+let findTok=0;
+async function paintFind(){
+  const out=$("findOut"),chips=$("findChips"),tok=++findTok;if(!out||!CAT)return;
+  chips.innerHTML=CAT.shelves.map((s,i)=>`<button data-shelf="${i}" class="${i===findShelf?"on":""}">${esc(s)}</button>`).join("");
+  shownFinds.clear();
+  if(findQ.length<2&&findShelf<0){
+    // a different handful of the edited classics each day
+    const n=CAT.se.length,at=parseInt(kHash(todayKey()).slice(0,8),16)%n,edited=Array.from({length:10},(_,i)=>seBook(CAT.se[(at+i*151)%n]));
+    out.innerHTML=`<div class="section-h">Most read this month</div>${findList(CAT.popular.slice(0,20).map(pgBook),"")}
+      <div class="section-h">Carefully edited classics</div>${findList(edited,"")}
+      <p class="snone" style="margin:14px 4px">${(CAT.counts.se+CAT.counts.pg).toLocaleString()} books, all free to read. Search above, or pick a shelf.</p>`;
+    return;
+  }
+  if(!catFull){
+    out.innerHTML=findShelf>=0?findList(CAT.byShelf[findShelf].map(n=>pgBook(CAT.by.get(n))),""):`<p class="snone">Loading all ${(CAT.counts.se+CAT.counts.pg).toLocaleString()} titles…</p>`;
+    try{await catAll();}catch(e){if(tok===findTok)out.innerHTML=`<p class="snone">Couldn't load the full list — check the connection.</p>`;return;}
+    if(tok!==findTok||!$("findOut"))return;
+  }
+  const d="0123456789abcdefghijklmnopqrstuvwxyz"[findShelf];
+  const hits=findShelf>=0?catFull.filter(b=>b.shelves&&b.shelves.includes(d)).sort((x,y)=>y.rank-x.rank):findBooks(findQ);
+  const q=esc(findQ);
+  out.innerHTML=`<p class="snone">${hits.length?hits.length.toLocaleString()+" book"+(hits.length>1?"s":""):`Nothing called “${q}” among the edited and typed-in books.`}</p>`
+    +(hits.length?findList(hits.slice(0,findMax),""):"")
+    +(hits.length>findMax?`<button class="secondary" data-more="1">Show more</button>`:"")
+    +(findShelf<0?`<button class="secondary" data-ia="1">Look for “${q}” among old scans too</button><div id="findScans"></div>`:"");
+}
+/* scanned books at the Internet Archive: old enough to be free, open to everyone */
+async function findScans(btn){
+  const box=$("findScans"),q=findQ;btn.disabled=true;btn.textContent="Looking…";
+  try{
+    const words=fold(q).replace(/[^\p{L}\p{N} ]+/gu," ").trim();
+    const u="https://archive.org/advancedsearch.php?"+new URLSearchParams([["q",`(title:(${words}) OR creator:(${words})) AND mediatype:texts AND format:EPUB AND language:(eng OR English) AND date:[1500-01-01 TO 1929-12-31] AND NOT access-restricted-item:true`],
+      ...["identifier","title","creator","year"].map(f=>["fl[]",f]),["sort[]","downloads desc"],["rows","30"],["output","json"]]);
+    const docs=(await (await fetch(u)).json()).response.docs,one=x=>String(Array.isArray(x)?x[0]:x||"");
+    if(q!==findQ||!$("findScans"))return;
+    box.innerHTML=`<div class="section-h">Old scans</div>`+findList(docs.map(d=>({ia:one(d.identifier),title:one(d.title),author:one(d.creator).replace(/,? *\d{4}.*$/,""),year:one(d.year)})),"No scans either.");
+    btn.remove();
+  }catch(e){btn.disabled=false;btn.textContent="The Archive didn't answer — try again";}
+}
+function paintGet(src){
+  document.querySelectorAll(".fget").forEach(b=>{if(b.dataset.src!==src)return;
+    const busy=getting.get(src),have=haveBook(src);b.disabled=!!busy;b.textContent=busy||(have?"Open":"Get");b.classList.toggle("have",!busy&&!!have);});
+}
+async function fetchOk(u,kind){
+  const r=await fetch(u);
+  if(!r.ok)throw Object.assign(new Error(r.status===404?"file not found":"the site answered "+r.status),{status:r.status});
+  return kind?r[kind]():r;
+}
+/* run jobs a few at a time */
+async function pool(items,n,fn){const q=[...items];await Promise.all(Array.from({length:n},async()=>{while(q.length)await fn(q.shift());}));}
+let getChain=Promise.resolve();
+function getBook(b){
+  const src=srcOf(b);if(getting.has(src))return;
+  const say=m=>{getting.set(src,m);paintGet(src);};
+  say("Waiting…");
+  getChain=getChain.then(async()=>{
+    say("Getting…");
+    try{
+      const rec=b.se?await getStandard(b,say):b.ia?await getScan(b,say):await getGutenberg(b,say);
+      rec.src=src;
+      const id=await storeBook(rec);
+      getting.delete(src);paintGet(src);
+      const bk=BOOKS[id];
+      toast(`“${bk.title}” is in your library — ${bk.chapters.length} chapter${bk.chapters.length>1?"s":""}`,"Read",()=>nav(bookHash(bk)),7000);
+    }catch(e){
+      console.error("get",e);getting.delete(src);paintGet(src);
+      toast(navigator.onLine?`Couldn't get “${b.title}”: ${String(e.message||e).slice(0,90)}`:"You're offline","Try again",()=>getBook(b),9000);
+    }
+  });
+}
+/* Standard Ebooks keep the unzipped EPUB in the repo: hand its files to the EPUB reader */
+async function getStandard(b,say){
+  const base=`${RAW}standardebooks/${b.se}/master/src/`,files=new Map(),skip=/\/(titlepage|halftitlepage|imprint|colophon|uncopyright|loi)\.xhtml$/;
+  const text=n=>{if(!files.has(n))files.set(n,fetchOk(base+n,"text"));return files.get(n);};
+  const opf=await text("epub/content.opf");
+  const docs=[...opf.matchAll(/href="(text\/[^"]+\.xhtml)"/g)].map(m=>"epub/"+m[1]).filter(n=>!skip.test(n));
+  let n=0;
+  await pool(docs,6,async d=>{await text(d);say(Math.round(++n/docs.length*90)+"%");});
+  const pics=new Set([...opf.matchAll(/href="(images\/[^"]+\.(?:jpg|png))"/g)].map(m=>"epub/"+m[1]));
+  const rec=await parseEpub({skip,has:x=>files.has(x)||x==="epub/toc.xhtml"||pics.has(x),names:()=>["epub/content.opf"],text,
+    bytes:async x=>new Uint8Array(await fetchOk(base+x,"arrayBuffer"))},b.title,()=>{});
+  rec.title=b.title;rec.author=b.author;
+  // these chapters are often just "XIV"
+  rec.chapters.forEach(c=>{if(ROMAN.test(c.title)){const t="Chapter "+c.title;c.md=c.md.replace(/^#\s+.*$/m,"# "+t);c.title=t;}});
+  try{rec.cover=await shrinkImage(new Uint8Array(await fetchOk(`${RAW}standardebooks/${b.se}/master/images/cover.jpg`,"arrayBuffer")),"image/jpeg",480,.82)||rec.cover;}catch(e){}
+  return rec;
+}
+async function getScan(b,say){
+  const meta=await fetchOk("https://archive.org/metadata/"+encodeURIComponent(b.ia),"json");
+  const f=(meta.files||[]).find(x=>/\.epub$/i.test(x.name)&&!/_lcp|encrypted/i.test(x.name));
+  if(!f)throw new Error("this scan has no open EPUB");
+  say("Getting…");
+  // archive.org/cors/ is the address that lets a page read the file
+  const buf=await fetchOk(`https://archive.org/cors/${encodeURIComponent(b.ia)}/${encodeURIComponent(f.name)}`,"arrayBuffer");
+  const rec=await parseEpub(buf,b.title,p=>say(Math.round(p*100)+"%"));
+  rec.title=b.title;rec.author=b.author||rec.author;
+  // a scan rarely knows its own chapters, and starts with the Archive's own page about itself
+  rec.chapters.forEach(c=>{c.md=c.md.split(/\n{2,}/).filter(p=>!/produced in EPUB format by the Internet Archive|abbyy2epub|scanned and converted to EPUB|Internet Archive was founded in 1996|Archive's purposes include|includes texts, audio, moving images/i.test(p)).join("\n\n");});
+  rec.chapters=sittings(rec.chapters,6000);
+  return rec;
+}
+/* Gutenberg: the HTML edition when there is one (chapters, italics, pictures), else the plain text */
+async function getGutenberg(b,say){
+  const base=`${RAW}GITenberg/${encodeURIComponent(pgRepo(b))}/master/`,dir=`${b.pg}-h/`;
+  let md="",cover=null;
+  try{
+    const buf=await fetchOk(base+dir+b.pg+"-h.htm","arrayBuffer");
+    const head=new TextDecoder("latin1").decode(buf.slice(0,3000)),cs=(head.match(/charset=["']?([\w-]+)/i)||head.match(/encoding=["']([\w-]+)/i)||[])[1]||"utf-8";
+    let dec;try{dec=new TextDecoder(cs);}catch(e){dec=new TextDecoder();}
+    const doc=new DOMParser().parseFromString(dec.decode(buf),"text/html");
+    doc.querySelectorAll("#pg-header,#pg-footer,#pg-machine-header,.pagenum,.pageno,.pgmonospaced,style,script,[class*=pagenum]").forEach(x=>x.remove());
+    doc.querySelectorAll("pre").forEach(x=>{if(/project gutenberg/i.test(x.textContent)&&/START OF|END OF|\*\*\*|license/i.test(x.textContent))x.remove();});
+    const images=new Map(),srcs=[...new Set([...doc.images].map(i=>i.getAttribute("src")||"").filter(s=>s&&!/^(data|https?):/.test(s)))].slice(0,60);
+    let room=2.5e6,n=0;
+    await pool(srcs,4,async s=>{
+      try{if(room>0){const d=await shrinkImage(new Uint8Array(await fetchOk(base+dir+s,"arrayBuffer")),"",900,.76);
+        if(/cover/i.test(s)&&!cover){cover=d;images.set(pathJoin("",s),null);}
+        else if(d&&d.length<room){room-=d.length;images.set(pathJoin("",s),d);}}}catch(e){}
+      say(Math.round(++n/srcs.length*90)+"%");});
+    md=htmlToMd(doc,{images,base:""});
+  }catch(e){
+    if(e.status!==404)throw e;
+    let txt=null;
+    for(const [f,cs] of [["-0.txt","utf-8"],[".txt","utf-8"],["-8.txt","windows-1252"]]){
+      try{txt=new TextDecoder(cs).decode(await fetchOk(base+b.pg+f,"arrayBuffer"));break;}catch(x){if(x.status!==404)throw x;}
+    }
+    if(txt==null)throw new Error("this one isn't in the mirror");
+    md=textToMarkdown(cutLicence(txt));
+  }
+  const chapters=splitHeadings(cutLicence(md),b.title);
+  if(!chapters.length)throw new Error("no readable text in it");
+  return {title:b.title,author:b.author,lang:"en",cover,chapters,source:"gutenberg"};
+}
+/* everything between Gutenberg's START and END lines */
+function cutLicence(t){
+  const s=t.match(/^.*START OF (?:THE|THIS) PROJECT GUTENBERG.*$/im);if(s)t=t.slice(s.index+s[0].length);
+  const e=t.match(/^.*(?:END OF (?:THE |THIS )?PROJECT GUTENBERG|End of (?:the )?Project Gutenberg).*$/im);if(e)t=t.slice(0,e.index);
+  return t.trim();
+}
+const ROMAN=/^(?=.)c{0,3}(xc|xl|l?x{0,3})(ix|iv|v?i{0,3})$/i;
+function titleCase(s){ // "CHAPTER XII. THE WHALE" -> "Chapter XII. The Whale"
+  if(s!==s.toUpperCase()||!/[A-Z]{3}/.test(s))return s;
+  return s.toLowerCase().replace(/[\p{L}'’]+/gu,(w,at)=>
+    (ROMAN.test(w)&&(w.length>1||/(chapter|book|part|letter|canto|act|scene|stave|volume|section) $/.test(s.toLowerCase().slice(0,at))))&&!/^(mix|di|mi|i)$/.test(w)||w==="i"?w.toUpperCase()
+    :at&&/^(and|or|the|of|to|a|an|in|for|on|at|by|with|from)$/.test(w)&&!/[.:—]\s*$/.test(s.slice(0,at))?w:w[0].toUpperCase()+w.slice(1));
+}
+/* one long markdown text -> chapters, at the heading level the book itself uses for them */
+function splitHeadings(md,bookTitle){
+  const lines=md.split("\n"),heads=[];
+  lines.forEach((l,i)=>{const m=l.match(/^(#{1,6})\s+(.+?)\s*$/);if(m)heads.push({i,lv:m[1].length,t:m[2].replace(/[*_\\]/g,"").trim()});});
+  const wc=s=>(s.match(/\S+/g)||[]).length,total=wc(md),count=lv=>heads.filter(h=>h.lv===lv).length;
+  let lv=[1,2,3,4,5,6].find(x=>count(x)>=3)||0,part=0;
+  // three "Books" of 40,000 words each are parts: their chapters are a level further down
+  if(lv&&total/count(lv)>9000){const deeper=[1,2,3,4,5,6].find(x=>x>lv&&count(x)>=count(lv)*2);if(deeper&&total/count(deeper)>500){part=lv;lv=deeper;}}
+  if(!lv)return total?[{title:bookTitle,md:`# ${bookTitle}\n\n${md.replace(/^#\s+.*\n+/,"")}`,part:""}]:[];
+  const cuts=heads.filter(h=>h.lv===lv||h.lv===part||(h.lv<lv&&!part));
+  const raw=[];let label="";
+  const push=(t,from,to)=>raw.push({title:t,body:lines.slice(from,to).join("\n").trim(),part:label});
+  if(cuts[0].i>0)push("",0,cuts[0].i);
+  cuts.forEach((h,k)=>{const to=k+1<cuts.length?cuts[k+1].i:lines.length;
+    if(h.lv===part){label=titleCase(h.t);if(wc(lines.slice(h.i+1,to).join(" "))>40)push(h.t,h.i+1,to);}
+    else push(h.t,h.i+1,to);});
+  const out=[],junk=/^(contents|table of contents|(list of )?illustrations|index of|transcriber.?s? notes?|footnotes?:?|the end|finis)\b/i;
+  let group="",hold="";    // hold: a heading with next to nothing under it introduces the chapter after it
+  raw.forEach((r,k)=>{
+    let t=r.title.replace(/\s+/g," ").replace(/[.:]$/,"");
+    // "CHAPTER I" with its real name as a smaller heading below it
+    const sub=r.body.match(/^#{1,6}\s+(.+)\n*/);
+    if(sub&&/^(chapter|book|part|letter|canto|act|scene|stave|section)?\s*[\divxlc]+$/i.test(t)){t+=": "+sub[1].replace(/[*_\\]/g,"").trim();r.body=r.body.slice(sub[0].length).trim();}
+    if(junk.test(t)&&wc(r.body)<2500)return;
+    const few=wc(r.body)<25;
+    if(few&&!part&&/^(book|part|volume)\b/i.test(t)){group=titleCase(t);return;} // a divider between chapters of the same rank
+    t=t.replace(/^(CHAPTER|BOOK|PART|LETTER|ACT|SCENE|VOLUME|CANTO|SECTION)\b/,x=>x[0]+x.slice(1).toLowerCase());
+    // title page and contents, before the book has begun
+    if(!out.length&&!/^(chapter|letter|book|part|[ivxlc\d]+\b)/i.test(t)&&(few||wc(r.body)<2500&&(/contents/i.test(r.body.slice(0,1500))||/^by\b/i.test(t)||!t||fold(t)===fold(bookTitle)||wc(r.body)<90)))return;
+    if(few){if(out.length&&(r.body||t))hold+=(t&&fold(t)!==fold(bookTitle)?`**${titleCase(t)}**\n\n`:"")+(r.body?r.body+"\n\n":"");return;}
+    t=titleCase(t)||(out.length?`Section ${out.length+1}`:"Before the first chapter");
+    out.push({title:t,md:`# ${t}\n\n${hold}${r.body}`,part:r.part||group});hold="";
+  });
+  if(hold.trim()&&out.length)out[out.length-1].md+="\n\n"+hold.trim();
+  return sittings(out,15000);
+}
+/* cut chapters longer than `limit` words into sittings of about a quarter of an hour */
+function sittings(chapters,limit){
+  const wc=s=>(s.match(/\S+/g)||[]).length;
+  return chapters.flatMap(c=>{
+    if(wc(c.md)<=limit)return [c];
+    const out=[];let buf=[],n=0;
+    for(const p of c.md.replace(/^#\s+.*\n+/,"").split(/\n{2,}/)){buf.push(p);n+=wc(p);if(n>3500){out.push(buf);buf=[];n=0;}}
+    if(buf.length)n<600&&out.length?out[out.length-1].push(...buf):out.push(buf);
+    return out.map((x,i)=>{const t=(chapters.length>1?c.title+" · ":"Part ")+(i+1);return {title:t,md:`# ${t}\n\n${x.join("\n\n")}`,part:c.part};});
+  });
+}
+/* save a converted book on this device; the same title and author replaces the old copy */
+async function storeBook(rec){
+  const dup=localBooks.find(b=>b.title.toLowerCase()===rec.title.toLowerCase()&&(b.author||"").toLowerCase()===(rec.author||"").toLowerCase());
+  rec.id=dup?dup.id:"local/"+slugify(rec.title)+"-"+Math.random().toString(36).slice(2,7);
+  if(dup&&dup.src&&!rec.src)rec.src=dup.src;
+  rec.added=Date.now();
+  await idbPut(rec);await loadLocalBooks();rebuildQuickOpen();
+  if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+  return rec.id;
+}
+
+/* ================= audiobooks made on the Mac, asked for from here =================
+   The phone cuts a book into the lines to speak and leaves them in the private
+   sync repo; tools/narrate/agent.py on the Mac speaks them and leaves progress and
+   finished chapters on the repo's "mac" branch. This page only reads and writes
+   those files, so it works from anywhere, and waits patiently while the Mac sleeps.
+   A finished chapter is put in the audio cache under audio/mine/<sha>.m4a, where
+   the player and the service worker treat it like any recording. */
+const NARR_VOICES=[{id:"heart",label:"Heart",about:"Buddy's voice. Clear and quick",speed:11},{id:"alba",label:"Alba",about:"The most human of the quick ones, a relaxed woman",speed:2.8},
+  {id:"marius",label:"Marius",about:"The same engine, a relaxed man",speed:2.8},{id:"ryan",label:"Ryan",about:"Studio quality, best left overnight",speed:.67}];
+let myAudio=store.get("myAudio",{});       // chapter id -> {u, m, d, l}: made for this reader, on this device
+let NJ=store.get("narrJobs",{});           // job id -> {book, title, voice, n, at}: asked for from this device
+let NS=null, nsAt=0, nsErr="", narrBusy=false, narrGetting="";
+const sayDur=s=>s<90?"about a minute":s<5400?`${Math.round(s/60)} min`:s<172800?`${(s/3600).toFixed(s<36000?1:0)} h`:`${Math.round(s/86400)} days`;
+const ghFile=async path=>{ // -> {o: parsed json or null, sha}
+  try{const f=await gh("GET",`/repos/${SY.repo}/contents/${path}`,null,SY.key);
+    return {o:f.content?JSON.parse(b64dec(f.content)):null,sha:f.sha};}
+  catch(e){if(e.status===404)return {o:null};throw e;}
+};
+/* change a small file others may be changing too */
+async function ghEdit(path,change){
+  for(let n=0;;n++){
+    const {o,sha}=await ghFile(path),next=change(o||{});
+    try{return await gh("PUT",`/repos/${SY.repo}/contents/${path}`,Object.assign({message:"audiobooks",content:b64enc(JSON.stringify(next))},sha?{sha}:{}),SY.key);}
+    catch(e){if((e.status!==409&&e.status!==422)||n>2)throw e;}
+  }
+}
+async function narrPull(){
+  if(!syncOn()||narrBusy||!navigator.onLine)return;
+  narrBusy=true;
+  try{
+    const f=await ghFile("status.json?ref=mac");
+    NS=f.o;nsAt=Date.now();nsErr="";
+    if(NS)for(const id in NJ)if(NS.jobs[id])NJ[id].seen=true;else if(NJ[id].seen)delete NJ[id]; // removed on another device
+    store.set("narrJobs",NJ);
+  }catch(e){nsErr=String(e.message||e).slice(0,120);}
+  narrBusy=false;paintNarr();
+  if(NS)narrFetch();
+}
+/* bring finished chapters here, one at a time */
+async function narrFetch(all){
+  if(narrGetting||!("caches" in window))return;
+  for(const id in NS.jobs){
+    if(!NJ[id]&&all!==id)continue;       // asked for elsewhere: only when wanted here
+    if(all===id&&!NJ[id]){NJ[id]={title:NS.jobs[id].title,at:Date.now(),seen:true};store.set("narrJobs",NJ);}
+    for(const [ch,d] of Object.entries(NS.jobs[id].done)){
+      const u=`audio/mine/${d.a}.m4a`,m=`audio/mine/${d.m}.json`;
+      if((myAudio[ch]||{}).u===u||!navigator.onLine)continue;
+      narrGetting=ch;paintNarr();
+      try{
+        const c=await caches.open(AUDIO_CACHE);
+        for(const [sha,path,type] of [[d.m,m,"application/json"],[d.a,u,"audio/mp4"]]){
+          const r=await fetch(`https://api.github.com/repos/${SY.repo}/git/blobs/${sha}`,{headers:{Authorization:"Bearer "+SY.key,Accept:"application/vnd.github.raw+json"}});
+          if(!r.ok)throw new Error("download "+r.status);
+          const buf=await r.arrayBuffer();
+          await c.put(new URL(path,location.href).href,new Response(buf,{headers:{"Content-Type":type,"Content-Length":String(buf.byteLength)}}));
+        }
+        const old=myAudio[ch];
+        myAudio[ch]={u,m,d:d.d,l:d.l};store.set("myAudio",myAudio);
+        if(old)for(const p of [old.u,old.m])c.delete(new URL(p,location.href).href);
+        if(cur>=0&&CHAPTERS[cur].id===ch&&!ttsSpeaking){ttsLoadVoices();ttsPaintLiveRows();}
+      }catch(e){console.warn("audiobook chapter",e);narrGetting="";paintNarr();return;}
+      narrGetting="";paintNarr();
+    }
+    if(NJ[id]&&!NJ[id].told&&NS.jobs[id].state==="done"){NJ[id].told=true;store.set("narrJobs",NJ);toast(`The audiobook of “${NS.jobs[id].title}” is ready, and saved here`,"Audiobooks",()=>nav("#audio"),9000);}
+  }
+}
+/* the words of a chapter the way a recording needs them: headings in, one voice */
+function narrChunks(i){
+  const c=CHAPTERS[i],keep=[S.ttsDlg,S.ttsSkipHead];
+  S.ttsDlg="";S.ttsSkipHead=false;
+  try{
+    const div=document.createElement("div");div.innerHTML=htmlCache[c.id]||mdToHtml(c.md);
+    const T=ttsTokenize(div,false);
+    return {id:c.id,title:c.title,words:T.texts.length,chunks:ttsMakePlan(T).map(p=>[p.start,p.end,p.text,T.breaks[p.end-1]||0])};
+  }finally{[S.ttsDlg,S.ttsSkipHead]=keep;}
+}
+async function narrAsk(b){
+  if(!syncOn()){
+    const ok=await sheet({title:"Audiobooks need sync",noInput:true,ok:"Set up",hint:"Your phone and your Mac meet in a private GitHub repo — the same one that keeps your devices in sync. Two steps, once."});
+    if(!ok)return;await syncSetup();if(!syncOn())return;
+  }
+  narrPull();
+  const has=i=>!!myAudio[CHAPTERS[i].id],r=lastByBook[b.id]&&chapterById(lastByBook[b.id].id),from=r?b.chapters.indexOf(r.idx):0;
+  const words=l=>l.reduce((n,i)=>n+CHAPTERS[i].words,0),sets=[["Whole book",b.chapters.filter(i=>!has(i))]];
+  if(from>0)sets.push(["From where I am",b.chapters.slice(from).filter(i=>!has(i))]);
+  sets.push([r?"Only the chapter I'm on":"Only the first chapter",[b.chapters[Math.max(0,from)]]]);
+  const about=l=>`${l.length} chapter${l.length===1?"":"s"} · ${sayDur(words(l)/150*60)} of listening`;
+  const list=await new Promise(res=>{actionMenu(`Audiobook of “${b.title}”`,sets.filter(x=>x[1].length).map(([label,l])=>({icon:"🎙",label,sub:about(l),fn:()=>res(l)})));});
+  const vs=NS&&NS.voices||NARR_VOICES;
+  const voice=await new Promise(res=>{actionMenu("Who reads it?",vs.map(v=>({icon:"🗣",label:v.label,sub:`${v.about} · ready in ${sayDur(words(list)/150*60/v.speed)}`,fn:()=>res(v.id)})));});
+  toast("Sending to your Mac…",null,null,20000);
+  try{
+    const id=Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+    const job={v:1,title:b.title,author:b.author||"",voice,at:Date.now(),chapters:list.map(narrChunks)};
+    await gh("PUT",`/repos/${SY.repo}/contents/voice/job-${id}.json`,{message:"audiobooks",content:b64enc(JSON.stringify(job))},SY.key);
+    NJ[id]={book:b.id,title:b.title,voice,n:list.length,at:Date.now()};store.set("narrJobs",NJ);
+    toast("Your Mac has it",null,null,2500);nav("#audio");
+  }catch(e){toast("Couldn't send it: "+String(e.message||e).slice(0,120),null,null,8000);}
+}
+async function narrControl(id,what){
+  try{
+    if(what==="remove"){
+      if(!await confirmSheet("Remove this audiobook from the list? Chapters already on this device stay.","Remove"))return;
+      const f=await ghFile(`voice/job-${id}.json`);
+      if(f.sha)await gh("DELETE",`/repos/${SY.repo}/contents/voice/job-${id}.json`,{message:"audiobooks",sha:f.sha},SY.key);
+      delete NJ[id];store.set("narrJobs",NJ);if(NS)delete NS.jobs[id];
+    }else{
+      const j=NS&&NS.jobs[id];
+      if(j)j.state=what==="pause"?"paused":"waiting";
+      paintNarr();
+      await ghEdit("voice/control.json",o=>{const p=new Set(o.paused||[]);what==="pause"?p.add(id):p.delete(id);
+        return Object.assign(o,{paused:[...p]},what==="retry"?{retry:Object.assign(o.retry||{},{[id]:Date.now()})}:{});});
+    }
+  }catch(e){toast("That didn't reach GitHub: "+String(e.message||e).slice(0,100));}
+  paintNarr();
+}
+function macLine(){
+  if(!syncOn())return "";
+  if(!NS)return nsErr?`<p class="macline off">Couldn't look: ${esc(nsErr)}</p>`:nsAt?`<p class="macline off">Your Mac isn't set up for this yet. Run this once in the project folder:<br><code>tools/narrate/.venv/bin/python tools/narrate/agent.py --setup</code></p>`:`<p class="macline">Looking for your Mac…</p>`;
+  const age=Date.now()-NS.seen,on=age<420000;
+  return `<p class="macline${on?"":" off"}"><i></i>${on?(NS.hold?esc(NS.hold):"Your Mac is awake"):`Your Mac was last seen ${agoText(NS.seen)}. It carries on when it wakes up.`}</p>`;
+}
+function narrHtml(){
+  const ids=[...new Set([...Object.keys(NS?NS.jobs:{}),...Object.keys(NJ)])].sort((a,b)=>a<b?1:-1);
+  if(!syncOn())return `<div class="nb-empty"><b>Have your Mac read a book for you</b>Pick a book and a voice here; the Mac makes the audio and the chapters land on this phone, also for books you imported.<br><br><button class="primary" id="narrSetup">Set up</button></div>`;
+  return macLine()+(ids.length?ids.map(id=>{
+    const j=NS&&NS.jobs[id],l=NJ[id]||{},done=j?Object.keys(j.done):[],n=j?j.n:l.n||1,here=done.filter(c=>(myAudio[c]||{}).u===`audio/mine/${j.done[c].a}.m4a`).length;
+    const p=j?Math.min(1,(done.length+(j.frac||0))/n):0,st=j?j.state:"sent",v=(NS&&NS.voices||NARR_VOICES).find(x=>x.id===(j||l).voice);
+    const what={sent:"Sent. Your Mac picks it up when it is awake",waiting:"Waiting its turn",working:`Reading chapter ${done.length+1} of ${n}`,paused:"Paused",done:"Finished",error:"Stopped: "+(j&&j.error||"")}[st];
+    const bk=BOOKS[l.book]||(done[0]&&chapterById(done[0])&&BOOKS[chapterById(done[0]).book]);
+    return `<div class="njob"><div class="nhead"><b>${esc((j||l).title||"Book")}</b><span>${esc(v?v.label:"")}</span></div>
+      <div class="nbar"><i style="width:${(p*100).toFixed(1)}%"></i></div>
+      <div class="nline"><span>${esc(what)}</span><span>${st==="done"?"":Math.floor(p*100)+"%"}${j&&j.left&&st!=="done"&&st!=="error"?" · "+sayDur(j.left)+" left":""}</span></div>
+      ${done.length?`<div class="nline"><span>${narrGetting&&done.includes(narrGetting)?"Downloading a chapter…":here===done.length?`${here} chapter${here>1?"s":""} on this device`:NJ[id]?`${here} of ${done.length} finished chapters are here`:`${done.length} finished, not on this device`}</span></div>`:""}
+      <div class="nbtns">${bk&&here?`<button data-nplay="${esc(bk.id)}">▶ Open book</button>`:""}
+        ${st==="working"||st==="waiting"?`<button data-nact="pause" data-id="${id}">⏸ Pause</button>`:st==="paused"?`<button data-nact="resume" data-id="${id}">▶ Resume</button>`:st==="error"?`<button data-nact="retry" data-id="${id}">↻ Try again</button>`:""}
+        ${done.length&&!NJ[id]?`<button data-nget="${id}">⬇ Get it here too</button>`:""}
+        <button data-nact="remove" data-id="${id}">Remove</button></div></div>`;
+  }).join(""):`<div class="nb-empty"><b>No audiobooks yet</b>Open a book and tap 🎙 Make audiobook.</div>`)
+  +`<p class="snone" style="margin:16px 4px;font-size:12.5px">How long an hour of audio takes: ${(NS&&NS.voices||NARR_VOICES).map(v=>`${esc(v.label)} ${sayDur(3600/v.speed)}`).join(" · ")}.</p>`;
+}
+function renderNarrPage(){
+  toc.innerHTML=`<div class="page-head"><div><h1>Audiobooks</h1><p class="sub">Read by your Mac, played here</p></div></div><div id="narrOut"></div>`;
+  $("narrOut").addEventListener("click",e=>{
+    const a=e.target.closest("[data-nact]"),p=e.target.closest("[data-nplay]"),g=e.target.closest("[data-nget]");
+    if(e.target.id==="narrSetup")syncSetup().then(()=>{paintNarr();narrPull();});
+    else if(a){a.disabled=true;narrControl(a.dataset.id,a.dataset.nact);}
+    else if(p)nav(bookHash(BOOKS[p.dataset.nplay]));
+    else if(g)narrFetch(g.dataset.nget);
+  });
+  paintNarr();narrPull();
+}
+function paintNarr(){const el=$("narrOut");if(el&&!toc.classList.contains("hidden"))el.innerHTML=narrHtml();}
+/* every 8 s while the page is open, every 90 s elsewhere as long as something is being made */
+setInterval(()=>{
+  if(document.visibilityState!=="visible"||!syncOn()||share)return;
+  const open=curHash()==="#audio",busy=Object.keys(NJ).some(id=>!NJ[id].told);
+  if(open?Date.now()-nsAt>7500:busy&&Date.now()-nsAt>90000)narrPull();
+},2000);
 
 /* ================= boot ================= */
 window.addEventListener("hashchange",()=>onHashChange());
