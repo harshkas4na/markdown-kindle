@@ -1076,7 +1076,7 @@ const BUILD_ID = "__BUILD_ID__";
 const OFFLINE_CACHE = "__OFFLINE_CACHE__";
 const AUDIO_CACHE = "__AUDIO_CACHE__";     // saved studio audio: its own cache, so updates never delete it
 const SHARE_INBOX = "__SHARE_INBOX__";
-const BOOKS = {};
+const BOOKS = Object.create(null);     // no inherited keys: BOOKS["constructor"] must be undefined
 function indexLibrary(){
   // (re)build the lookup tables after LIB/CHAPTERS change (boot, local imports)
   for(const k in BOOKS)delete BOOKS[k];
@@ -1213,6 +1213,13 @@ function parseList(lines,i){
   return {html,i};
 }
 
+/* run fn on the next frame. A page that isn't visible (phone locked while
+   listening) gets no frames at all, so there it runs from a timer instead. */
+function soon(fn){
+  let done=false;const go=()=>{if(!done){done=true;fn();}};
+  if(document.visibilityState==="visible")requestAnimationFrame(go);
+  setTimeout(go,document.visibilityState==="visible"?400:0);
+}
 /* ================= settings & state ================= */
 const $=id=>document.getElementById(id);
 const store={
@@ -1232,8 +1239,8 @@ const prefersReduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
 let S=Object.assign({theme:prefersDark?"dark":"light",font:"serif",fs:18,lh:"1.7",
   margin:"m",anim:prefersReduce?"none":"slide",mode:"page",align:"justify",cols:"1",ttsRate:1,ttsSkipHead:false},
   store.get("settings",{}));
-let progress=store.get("progress",{});   // {chapterId:{pct}}
-let last=store.get("last",null);         // {id: chapterId}
+let progress=store.get("progress",{});   // {chapterId:{pct: where you are, max: the furthest you got, t: ms}}
+let last=store.get("last",null);         // {id: chapterId, t: ms}
 let lastByBook=store.get("lastBook",{}); // {bookId:{id: chapterId, t: ms}} — per-book resume point
 // older builds stored a bare chapter id per book; lift those into objects
 Object.keys(lastByBook).forEach(k=>{if(typeof lastByBook[k]==="string")lastByBook[k]={id:lastByBook[k],t:0};});
@@ -1364,14 +1371,15 @@ function syncPanel(){
    #s/c/<chapterId>  -> shared single chapter: reader only, no TOC/siblings     */
 let share=null; // null | {type:"book"|"chapter", id}
 function parseShare(h){
-  if(h.startsWith("#s/c/"))share={type:"chapter",id:h.slice(5)};
-  else if(h.startsWith("#s/bc/")){
-    const c=CHAPTERS.find(x=>x.id===h.slice(6));
-    share=c?{type:"book",id:c.book}:null;
-  }
-  else if(h.startsWith("#s/b/"))share={type:"book",id:h.slice(5)};
-  else share=null;
+  // only a link to something that exists is a share link: `share` opens the
+  // site lock, so "#s/b/anything" must not count as one
+  share=null;
+  if(h.startsWith("#s/c/")){const id=h.slice(5);if(chapterById(id))share={type:"chapter",id};}
+  else if(h.startsWith("#s/bc/")){const c=chapterById(h.slice(6));if(c)share={type:"book",id:c.book};}
+  else if(h.startsWith("#s/b/")){const id=h.slice(5);if(BOOKS[id])share={type:"book",id};}
 }
+/* the decoded hash; a mangled link ("%" cut in half by a chat app) is used as it is */
+function curHash(){try{return decodeURIComponent(location.hash);}catch(e){return location.hash;}}
 function chapterIdFromHash(h){
   if(h.startsWith("#c/"))return h.slice(3);
   if(h.startsWith("#s/bc/"))return h.slice(6);
@@ -1431,7 +1439,7 @@ function paintNav(){
   nav.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("on",b.dataset.tab===navTab));
 }
 function route(){
-  const h=decodeURIComponent(location.hash);
+  const h=curHash();
   navNote(h);
   withTransition(h,()=>routeNow(h));
 }
@@ -1563,7 +1571,7 @@ async function attemptUnlock(){
 }
 let booted=false;
 async function boot(){
-  parseShare(decodeURIComponent(location.hash)); // sets `share`, which tryEnter needs
+  parseShare(curHash()); // sets `share`, which tryEnter needs
   if(!await tryEnter()){showLocked();return;}
   locked.classList.add("hidden");
   applySettings();
@@ -1598,22 +1606,26 @@ function ghRepo(){
   if(m){const seg=location.pathname.split("/").filter(Boolean)[0];if(seg)return m[1]+"/"+seg;}
   return ui.ghRepo||"";
 }
+/* the token lives under its own key, not in `ui`: `ui` goes into backup files */
+let ghKey=store.get("ghToken","");
+if(ui.ghToken){ghKey=ghKey||ui.ghToken;store.set("ghToken",ghKey);delete ui.ghToken;store.set("ui",ui);}
 async function ghToken(){
-  if(ui.ghToken)return ui.ghToken;
+  if(ghKey)return ghKey;
   const r=await sheet({title:"GitHub token",multiline:false,placeholder:"github_pat_…",ok:"Save",
     hint:"Changes to the library are commits. Make a <b>fine-grained token</b> at github.com → Settings → Developer settings, for this repo only, with <b>Contents: read and write</b>. It is kept on this device only."});
   if(!r||!r.value)return "";
-  ui.ghToken=r.value.trim();
+  const key=r.value.trim();
   if(!ghRepo()){
     const q=await sheet({title:"Which repo?",multiline:false,placeholder:"owner/repo",ok:"Save"});
-    if(!q||!/^[^/]+\/[^/]+$/.test(q.value.trim())){delete ui.ghToken;return "";}
+    if(!q||!/^[^/]+\/[^/]+$/.test(q.value.trim())){toast("That isn't an owner/repo name");return "";}
     ui.ghRepo=q.value.trim();
   }
-  store.set("ui",ui);return ui.ghToken;
+  store.set("ui",ui);
+  ghKey=key;store.set("ghToken",ghKey);return ghKey;
 }
-async function gh(method,path,body){
-  const r=await fetch("https://api.github.com"+path,{method,headers:{Authorization:"Bearer "+ui.ghToken,Accept:"application/vnd.github+json","Content-Type":"application/json"},body:body?JSON.stringify(body):undefined});
-  if(!r.ok){const t=await r.text().catch(()=>"");throw new Error(`GitHub ${r.status}${/Bad credentials|Resource not accessible/.test(t)?" — check the token's repo access":""}`);}
+async function gh(method,path,body,key){
+  const r=await fetch("https://api.github.com"+path,{method,cache:"no-store",headers:{Authorization:"Bearer "+(key||ghKey),Accept:"application/vnd.github+json","Content-Type":"application/json"},body:body?JSON.stringify(body):undefined});
+  if(!r.ok){const t=await r.text().catch(()=>"");throw Object.assign(new Error(`GitHub ${r.status}${/Bad credentials|Resource not accessible|Not Found/.test(t)?" — check the token's repo access":""}`),{status:r.status});}
   return r.json();
 }
 /* one commit on main: delete the book's files, or move them under library-archive/ */
@@ -1634,9 +1646,9 @@ async function ghRemoveBook(b,archive){
     if(archive)entries.push({path:e.path.replace(/^(library|audio|podcast)\//,"$1-archive/"),mode:e.mode,type:"blob",sha:e.sha});
   });
   const newTree=await gh("POST",`/repos/${repo}/git/trees`,{base_tree:commit.tree.sha,tree:entries});
-  const msg=(archive?"Archive ":"Remove ")+b.title+" (from the reader)\n\nCo-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>";
+  const msg=(archive?"Archive ":"Remove ")+b.title+" (from the reader)";
   const c=await gh("POST",`/repos/${repo}/git/commits`,{message:msg,tree:newTree.sha,parents:[head]});
-  await gh("PATCH",`/repos/${repo}/git/ref/heads/main`,{sha:c.sha});
+  await gh("PATCH",`/repos/${repo}/git/refs/heads/main`,{sha:c.sha});
   ui.removed=ui.removed||{};ui.removed[b.id]=true;store.set("ui",ui); // hidden until the rebuilt site arrives
   return true;
 }
@@ -1645,7 +1657,7 @@ function bookMenu(b){
   const items=[
     {icon:p>=.95?"○":"✓",label:p>=.95?"Mark as unread":"Mark as finished",fn:()=>{
       if(p>=.95){b.chapters.forEach(i=>{delete progress[CHAPTERS[i].id];});delete stats.finished[b.id];}
-      else{b.chapters.forEach(i=>{progress[CHAPTERS[i].id]={pct:1};});stats.finished[b.id]=todayKey();}
+      else{b.chapters.forEach(i=>{progress[CHAPTERS[i].id]={pct:1,max:1,t:Date.now()};});stats.finished[b.id]=todayKey();}
       store.set("progress",progress);store.set("stats",stats);renderToc(b);}},
     {icon:"↺",label:"Reset progress",sub:"Highlights and bookmarks stay",fn:async()=>{
       const ok=await sheet({title:`Reset progress in “${b.title}”?`,noInput:true,ok:"Reset"});if(!ok)return;
@@ -1678,7 +1690,7 @@ async function ghAction(b,archive){
     toast((archive?"Archived":"Deleted")+" — the site rebuilds in a minute or two; it is hidden here meanwhile",undefined,undefined,6000);
     nav("");
   }catch(e){
-    if(/401|403/.test(String(e.message))){delete ui.ghToken;store.set("ui",ui);}
+    if(e.status===401||e.status===403){ghKey="";store.set("ghToken","");}
     toast("Couldn't change the repo: "+String(e.message||e).slice(0,120),undefined,undefined,8000);
   }
 }
@@ -1692,7 +1704,9 @@ function showView(v){
 }
 
 /* ================= progress helpers ================= */
-function chPct(id){const p=progress[id];return p?p.pct:0;}
+/* how much of a chapter has been read: the furthest point, so paging back to
+   re-read something never takes a finished chapter's ✓ away */
+function chPct(id){const p=progress[id];return p?Math.max(p.pct||0,p.max||0):0;}
 function bookPct(b){
   if(!b.chapters.length)return 0;
   return b.chapters.reduce((a,i)=>a+chPct(CHAPTERS[i].id),0)/b.chapters.length;
@@ -2134,7 +2148,7 @@ function renderToc(b){
     ${bookHasStudio(b)&&canSaveAudio()?`<button id="tocSaveAudio" title="Download every chapter of this audiobook to this device, so it plays with no signal">⬇ Save audio</button>`:""}
   </div>
   <p class="upnext">${p>=.95?"Start over · ":"Up next · "}${esc(resume.title)}</p>
-  ${p>0&&p<.95&&b.chapters.length>1?`<button class="secondary" data-ch="${esc(CHAPTERS[b.chapters[0]].id)}">Read from the beginning</button>`:""}`;
+  ${p>0&&p<.95&&b.chapters.length>1?`<button class="secondary" data-ch="${esc(CHAPTERS[b.chapters[0]].id)}" data-top="1">Read from the beginning</button>`:""}`;
   if(b.description)h+=`<p class="desc">${esc(b.description)}</p>`;
   const nHl=share?0:bookHighlightCount(b); // highlights page is not part of the shared view
   if(nHl)h+=`<button class="linkrow" id="tocHl">✎ ${nHl} highlight${nHl>1?"s":""} & notes in this book →</button>`;
@@ -2175,7 +2189,7 @@ function renderToc(b){
   h+=`</div>`;
   toc.innerHTML=h;
   toc.querySelectorAll("[data-ch]").forEach(el=>el.addEventListener("click",
-    ()=>nav(chHash(el.dataset.ch))));
+    ()=>{if(el.dataset.top)pendingPct=0;nav(chHash(el.dataset.ch));}));
   toc.querySelectorAll("[data-bkm]").forEach(el=>el.addEventListener("click",e=>{
     const del=e.target.closest("[data-delbkm]");
     const m=marks[+el.dataset.bkm];
@@ -2446,6 +2460,8 @@ function renderChapter(i,fromEnd){
   if(i<0||i>=CHAPTERS.length)return;
   // park the AI conversation of the chapter being left, restore this one's
   const prevId=cur>=0?CHAPTERS[cur].id:null;
+  const here=prevId===CHAPTERS[i].id?curPct():null;   // same chapter drawn again: stay on the page
+  posMoved=false;quietTop=null;
   cur=i;const c=CHAPTERS[i],b=bookOf(c);
   if(prevId!==c.id){
     if(prevId)aiConvos[prevId]={ctx:aiCtx,msgs:aiMsgs};
@@ -2486,12 +2502,14 @@ function renderChapter(i,fromEnd){
   $("btnShare").classList.toggle("hidden",!!b.local);
   $("btnToc").style.visibility=soloCh?"hidden":"";
   $("btnPrevCh").style.visibility=$("btnNextCh").style.visibility=soloCh?"hidden":"";
-  last={id:c.id};store.set("last",last);
-  lastByBook[c.book]={id:c.id,t:Date.now()};store.set("lastBook",lastByBook);
+  const saved=progress[c.id],resuming=!!last&&last.id===c.id;
+  if(!resuming){last={id:c.id,t:Date.now()};store.set("last",last);}
+  if((lastByBook[c.book]||{}).id!==c.id){lastByBook[c.book]={id:c.id,t:Date.now()};store.set("lastBook",lastByBook);}
   sessionStart();
-  requestAnimationFrame(()=>{
-    const saved=progress[c.id];
-    let pct=fromEnd?1:(saved?saved.pct:0);
+  soon(()=>{
+    if(cur!==i)return;                     // another chapter was opened meanwhile
+    // a finished chapter opened again starts at the top, unless it is the one you were just in
+    let pct=fromEnd?1:here!=null?here:!saved?0:saved.pct>=.95&&!resuming?0:saved.pct;
     if(pendingPct!=null){pct=pendingPct;pendingPct=null;}
     paginate();
     goToPct(pct,false);
@@ -4707,9 +4725,9 @@ $("aiMsgs").addEventListener("click",e=>{
 function toggleHelp(){$("helpOverlay").classList.toggle("hidden");}
 $("helpOverlay").addEventListener("click",toggleHelp);
 
-function restoreAnim(){requestAnimationFrame(()=>{content.style.transition="";});}
+function restoreAnim(){soon(()=>{content.style.transition="";});}
 function paginate(){
-  if(S.mode==="scroll"){pageCount=1;updateStatus();return;}
+  if(S.mode==="scroll"){pageCount=1;$("slider").max=SCROLL_STEPS;updateStatus();return;}
   const w=pages.clientWidth,gap=gapOf(w);
   // two-up: each column is (w-gap)/2 wide with the same gap between, so a pair
   // of columns spans exactly one page step and paging maths is unchanged
@@ -4719,16 +4737,20 @@ function paginate(){
   const saved=content.style.transform;
   content.style.transform="none";
   const stepW=w+gap;
-  pageCount=Math.max(1,Math.round(pages.scrollWidth/stepW));
+  // round up: with two columns an odd last column fills under half a step
+  // (rounding hid it); the .05 absorbs a stray pixel of overflow
+  pageCount=Math.max(1,Math.ceil(pages.scrollWidth/stepW-.05));
   content.style.transform=saved;
   $("slider").max=pageCount;
   updateStatus();
 }
 function gapOf(w){return twoCols()?Math.max(36,Math.round(w*0.07)):Math.max(40,Math.round(w*0.12));}
 function step(){const w=pages.clientWidth;return w+gapOf(w);}
-function goTo(p,animate=true){
-  if(S.mode==="scroll")return;
+function goTo(p,animate=true,quiet=false){
+  if(S.mode==="scroll"){ // the slider and Home/End speak in hundredths of the chapter here
+    pages.scrollTop=p/(SCROLL_STEPS-1)*(pages.scrollHeight-pages.clientHeight);return;}
   p=Math.max(0,Math.min(pageCount-1,p));
+  if(p!==page&&!quiet)posMoved=true;
   const move=()=>{content.style.transform=`translateX(${-p*step()}px)`;};
   if(!animate||S.anim==="none"){
     content.style.transition="none";move();void content.offsetWidth;content.style.transition="";
@@ -4739,12 +4761,15 @@ function goTo(p,animate=true){
   }else{move();}
   page=p;saveProgress();updateStatus();
 }
+const SCROLL_STEPS=101;
+/* put the page back where it was (opening, resizing, a new font): not a move by the reader */
 function goToPct(pct,animate){
   if(S.mode==="scroll"){
-    requestAnimationFrame(()=>{pages.scrollTop=pct*(pages.scrollHeight-pages.clientHeight);updateStatus();});
+    quietTop=null;
+    soon(()=>{pages.scrollTop=pct*(pages.scrollHeight-pages.clientHeight);quietTop=pages.scrollTop;updateStatus();});
     page=0;return;
   }
-  goTo(Math.round(pct*(pageCount-1)),animate);
+  goTo(Math.round(pct*(pageCount-1)),animate,true);
 }
 function isShortChapter(){
   if(S.mode==="scroll")return pages.scrollHeight<=pages.clientHeight+4;
@@ -4761,13 +4786,17 @@ function curPct(){
 }
 function markChapterFinished(){
   if(cur<0)return;
-  const c=CHAPTERS[cur],prev=progress[c.id]?progress[c.id].pct:0;
-  if(prev>=.95)return;
-  progress[c.id]={pct:1};
+  const c=CHAPTERS[cur],far=chPct(c.id);
+  if(far>=.95)return;
+  posMoved=false;
+  progress[c.id]={pct:1,max:1,t:Date.now()};
   store.set("progress",progress);
-  const k=todayKey();
-  stats.days[k]=(stats.days[k]||0)+Math.round((1-prev)*c.words);
-  const b=bookOf(c);
+  countRead(c,1-far);
+}
+/* new ground covered in chapter c: today's words, the streak, the finish date */
+function countRead(c,frac){
+  const k=todayKey(),b=bookOf(c);
+  stats.days[k]=(stats.days[k]||0)+Math.round(frac*c.words);
   if(b&&!stats.finished[b.id]&&bookPct(b)>=.95)stats.finished[b.id]=k;
   store.set("stats",stats);
 }
@@ -4785,19 +4814,18 @@ function readingStreak(){
   }
   return n;
 }
+/* only a page the reader turned counts as a new position: opening a chapter, or
+   a font change that shifts the page breaks, must not overwrite the saved one */
+let posMoved=false, quietTop=null;
 function saveProgress(){
-  if(cur<0)return;
-  const c=CHAPTERS[cur],pct=curPct();
-  const prev=progress[c.id]?progress[c.id].pct:0;
-  progress[c.id]={pct};
+  if(cur<0||!posMoved)return;
+  posMoved=false;
+  const c=CHAPTERS[cur],pct=curPct(),far=chPct(c.id),t=Date.now();
+  progress[c.id]={pct,max:Math.max(far,pct),t};
   store.set("progress",progress);
-  if(pct>prev){ // forward movement counts toward today's words + streak
-    const k=todayKey();
-    stats.days[k]=(stats.days[k]||0)+Math.round((pct-prev)*c.words);
-    const b=bookOf(c);
-    if(!stats.finished[b.id]&&bookPct(b)>=.95)stats.finished[b.id]=k;
-    store.set("stats",stats);
-  }
+  last={id:c.id,t};store.set("last",last);
+  lastByBook[c.book]={id:c.id,t};store.set("lastBook",lastByBook);
+  if(pct>far)countRead(c,pct-far);
 }
 function updateStatus(){
   const c=CHAPTERS[cur];if(!c)return;
@@ -4806,6 +4834,7 @@ function updateStatus(){
   const minsLeft=Math.max(0,Math.ceil(c.words*(1-pct)/230));
   if(S.mode==="scroll"){
     $("stInfo").textContent=`${Math.round(pct*100)}% · ${minsLeft} min left`;
+    $("slider").value=Math.round(pct*(SCROLL_STEPS-1))+1;
   }else{
     $("stInfo").textContent=`Page ${page+1} of ${pageCount} · ${minsLeft} min left`;
     $("slider").value=page+1;
@@ -4831,19 +4860,20 @@ function maybeShowTapHint(){
   document.addEventListener("pointerdown",close,{once:true,capture:true});
   tapHintT=setTimeout(close,6500);
 }
-function openSibling(offset,fromEnd){
-  if(!chapterGo(offset)&&fromEnd===undefined)backToToc();  // past the last chapter -> book TOC
+/* the ‹ › chapter buttons and P / N: "previous" opens that chapter where you left it, not at its end */
+function openSibling(offset){
+  if(!chapterGo(offset,0,false)&&!swSolo())toast(offset>0?"This is the last chapter":"This is the first chapter");
 }
 /* move to the next (1) / previous (-1) chapter: the page slides out the way
    the finger went, the new chapter slides in. Returns false at the book's edge. */
 let slideIn=0, chGoing=false;
-function chapterGo(dir,fromX){
+function chapterGo(dir,fromX,fromEnd=true){
   const j=siblingChapter(dir);
   if(j===null)return false;
   if(dir>0&&(isShortChapter()||curPct()>=.95))markChapterFinished();
   if(chGoing)return true;
   chGoing=true;
-  const go=()=>{chGoing=false;slideIn=dir;if(dir<0)pendingFromEnd=true;navReplace(chapterHash(CHAPTERS[j]));};
+  const go=()=>{chGoing=false;slideIn=dir;if(dir<0&&fromEnd)pendingFromEnd=true;navReplace(chapterHash(CHAPTERS[j]));};
   if(prefersReduce||!pages.animate){go();return true;}
   const w=pages.clientWidth;
   const a=pages.animate([{transform:`translateX(${fromX||0}px)`,opacity:1},
@@ -4940,7 +4970,7 @@ function cycleTheme(){
 function reflowKeepingPct(fn){
   const pct=curPct();fn();
   content.style.transition="none";
-  requestAnimationFrame(()=>{paginate();goToPct(pct,false);restoreAnim();});
+  soon(()=>{paginate();goToPct(pct,false);restoreAnim();});
 }
 
 /* ================= events ================= */
@@ -4977,8 +5007,8 @@ function openReaderMenu(){
   actionMenu("Reader",items);
 }
 $("btnMore").addEventListener("click",openReaderMenu);
-$("btnPrevCh").addEventListener("click",()=>openSibling(-1,false));
-$("btnNextCh").addEventListener("click",()=>openSibling(1,false));
+$("btnPrevCh").addEventListener("click",()=>openSibling(-1));
+$("btnNextCh").addEventListener("click",()=>openSibling(1));
 $("slider").addEventListener("input",e=>goTo(e.target.value-1,false));
 
 /* Listen (text-to-speech) controls */
@@ -5212,7 +5242,7 @@ $("segMode").addEventListener("click",e=>{
   const b=e.target.closest("button");if(!b)return;
   const pct=curPct();S.mode=b.dataset.v;applySettings();
   content.style.transition="none";
-  requestAnimationFrame(()=>{paginate();goToPct(pct,false);restoreAnim();});
+  soon(()=>{paginate();goToPct(pct,false);restoreAnim();});
 });
 
 /* click zones (no overlays, so links stay clickable) */
@@ -5414,7 +5444,7 @@ document.addEventListener("keydown",e=>{
   }
   if(reader.classList.contains("hidden")){
     if(e.key==="Escape"&&!toc.classList.contains("hidden")&&!share){
-      const h=decodeURIComponent(location.hash);
+      const h=curHash();
       if(h.startsWith("#h/"))nav("#b/"+h.slice(3));else nav("");
     }
     if(e.key==="/"&&!home.classList.contains("hidden")){
@@ -5428,8 +5458,8 @@ document.addEventListener("keydown",e=>{
     case "b":case "B":toggleBookmark();break;
     case "h":highlightSelection(false);break;
     case "H":highlightSelection(true);break;
-    case "n":case "N":openSibling(1,false);break;
-    case "p":case "P":openSibling(-1,false);break;
+    case "n":case "N":openSibling(1);break;
+    case "p":case "P":openSibling(-1);break;
     case "s":case "S":if(ttsActive)ttsKeepSentence();break;
     case "ArrowRight":case "PageDown":
       if(ttsActive&&e.key==="ArrowRight")ttsSentence(1);else next();break;
@@ -5451,7 +5481,7 @@ document.addEventListener("keydown",e=>{
       break;}
     case "?":toggleHelp();break;
     case "Home":goTo(0);break;
-    case "End":goTo(pageCount-1);break;
+    case "End":goTo(S.mode==="scroll"?SCROLL_STEPS-1:pageCount-1);break;
     case "m":case "M":toggleBars();break;
     case "t":case "T":cycleTheme();break;
     case "+":case "=":$("fsUp").click();break;
@@ -5480,7 +5510,8 @@ document.addEventListener("wheel",e=>{
 /* scroll-mode progress */
 let scrollT;
 pages.addEventListener("scroll",()=>{
-  if(S.mode!=="scroll")return;
+  if(S.mode!=="scroll"||quietTop===null)return;
+  if(Math.abs(pages.scrollTop-quietTop)>2){posMoved=true;quietTop=-9;}
   clearTimeout(scrollT);scrollT=setTimeout(()=>{saveProgress();updateStatus();},120);
 },{passive:true});
 
@@ -6367,7 +6398,7 @@ async function intakeSharedFiles(){
 /* ================= boot ================= */
 window.addEventListener("hashchange",()=>onHashChange());
 async function onHashChange(){
-  const h=decodeURIComponent(location.hash);
+  const h=curHash();
   parseShare(h); // must run before tryEnter() — it reads `share`
   if(!await tryEnter()){showLocked();return;}
   locked.classList.add("hidden");
