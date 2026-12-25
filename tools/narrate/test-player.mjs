@@ -47,7 +47,7 @@ try {
   await page.evaluate(() => ttsPlay());
   await page.waitForFunction(() => { const a = document.getElementById("ttsAudio"); return a.dataset.kind === "studio" && !a.paused && a.currentTime > 0.5; }, null, { timeout: 20000 });
   const w1 = await page.evaluate(() => ({ idx: ttsIdx, t: document.getElementById("ttsAudio").currentTime, src: document.getElementById("ttsAudio").src }));
-  check(/\.m4a$/.test(w1.src), `audio element plays the m4a (${w1.src.split("/").slice(-2).join("/")})`);
+  check(/\.m4a(\?|$)/.test(w1.src), `audio element plays the m4a (${w1.src.split("?")[0].split("/").slice(-2).join("/")})`);
   await page.waitForTimeout(4000);
   const w2 = await page.evaluate(() => ({ idx: ttsIdx, t: document.getElementById("ttsAudio").currentTime, cur: document.querySelector(".tts-w.tts-cur")?.textContent }));
   check(w2.idx > w1.idx, `highlight advances with the audio (word ${w1.idx} → ${w2.idx}, now “${w2.cur}”)`);

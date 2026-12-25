@@ -272,7 +272,7 @@ def publish(slug):
     if r.returncode:
         print("    publish: build failed —", (r.stderr or r.stdout).strip()[-200:])
         return
-    run("git", "add", "audio", "index.html")
+    run("git", "add", "audio", "index.html", "sw.js", "manifest.webmanifest")
     if run("git", "diff", "--cached", "--quiet").returncode == 0:
         return
     run("git", "commit", "-m", f"audio({slug}): new chapters, rendered so far")
@@ -281,7 +281,7 @@ def publish(slug):
         # CI rebuilds index.html on every push, so it conflicts: it is generated, so build it again
         # on top of the pulled library/ and carry on
         run("python3", "tools/build-reader.py")
-        run("git", "add", "index.html")
+        run("git", "add", "index.html", "sw.js", "manifest.webmanifest")
         p = subprocess.run(["git", "rebase", "--continue"], cwd=ROOT, capture_output=True, text=True,
                            env={**os.environ, "GIT_EDITOR": "true"})
         if p.returncode:
