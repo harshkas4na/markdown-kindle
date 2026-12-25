@@ -580,11 +580,14 @@ def build():
         for slug in sorted(os.listdir(audio_dir)):
             idx = read_json(os.path.join(audio_dir, slug, "index.json"))
             for e in (idx or {}).get("chapters", []):
-                if os.path.exists(os.path.join(audio_dir, slug, e["file"])):
+                if all(os.path.exists(os.path.join(audio_dir, slug, e[k])) for k in ("file", "map")):
                     # ?v= changes whenever the recording does, so a phone that saved the old
                     # file (the service worker serves audio cache-first) fetches the new one
                     v = f"{e.get('hash', '')}{e.get('bytes', '')}"
-                    narrated[e["id"]] = {"u": f"audio/{slug}/{e['file']}?v={v}", "m": f"audio/{slug}/{e['map']}?v={v}",
+                    # the timing map can be corrected without a new recording: version it by content
+                    with open(os.path.join(audio_dir, slug, e["map"]), "rb") as fh:
+                        mv = hashlib.sha256(fh.read()).hexdigest()[:12]
+                    narrated[e["id"]] = {"u": f"audio/{slug}/{e['file']}?v={v}", "m": f"audio/{slug}/{e['map']}?v={mv}",
                                          "d": e["dur"], "l": e.get("label", "Studio")}
     if narrated:
         hours = sum(v["d"] for v in narrated.values()) / 3600

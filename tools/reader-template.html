@@ -1107,26 +1107,39 @@ function safeUrl(u){
   return u;
 }
 function inline(s){
-  const codes=[],lits=[];
+  // finished pieces are parked as \u0000n\u0000 (code) or \u0001n\u0001 (tags, escaped
+  // characters), so no later rule can reach inside a URL or a code span
+  const codes=[],lits=[],lit=h=>{lits.push(h);return "\u0001"+(lits.length-1)+"\u0001";};
+  s=s.replace(/(\\.)|(`+)([^`]|[^`][\s\S]*?[^`])\2(?!`)/g,(m,escd,f,c)=>{
+    if(escd)return m;
+    codes.push(esc(/^ .*[^ ].* $/.test(c)?c.slice(1,-1):c));return "\u0000"+(codes.length-1)+"\u0000";});
   // backslash escapes (\* \_ \[ \# …) become literal characters
-  s=s.replace(/\\([\\`*_{}\[\]()#+\-.!~>|])/g,(m,c)=>{lits.push(esc(c));return "\u0001"+(lits.length-1)+"\u0001";});
+  s=s.replace(/\\([\\`*_{}\[\]()#+\-.!~>|])/g,(m,c)=>lit(esc(c)));
   s=esc(s);
-  s=s.replace(/`([^`]+)`/g,(m,c)=>{codes.push(c);return "\u0000"+(codes.length-1)+"\u0000";});
   // images first so the link rule below doesn't eat the leading "!"
-  s=s.replace(/!\[([^\]]*)\]\(([^)\s]+)(?:\s+&quot;([^&]*)&quot;)?\)/g,(m,alt,u,title)=>{
+  s=s.replace(/!\[([^\]]*)\]\(([^)\s]+)(?:\s+&quot;((?:(?!&quot;).)*)&quot;)?\s*\)/g,(m,alt,u,title)=>{
     const src=safeUrl(u);if(!src)return alt;
-    return `<img src="${src}" alt="${alt}" loading="lazy" decoding="async"${title?` title="${title}"`:""}>`;});
-  s=s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g,(m,t,u)=>{
+    return lit(`<img src="${src}" alt="${alt}" loading="lazy" decoding="async"${title?` title="${title}"`:""}>`);});
+  const link=(u,t,title)=>{
     const href=safeUrl(u);if(!href)return t;
-    if(/^(https?:|mailto:)/i.test(href)) return `<a href="${href}" target="_blank" rel="noopener">${t}</a>`;
-    return `<a href="${href}" data-int="1">${t}</a>`;});
+    const tip=title?` title="${title}"`:"";
+    return lit(/^(https?:|mailto:)/i.test(href)?`<a href="${href}"${tip} target="_blank" rel="noopener">`:`<a href="${href}"${tip} data-int="1">`)+t+lit("</a>");};
+  s=s.replace(/\[([^\]]+)\]\(((?:[^()\s]|\([^()\s]*\))+)(?:\s+&quot;((?:(?!&quot;).)*)&quot;)?\s*\)/g,(m,t,u,title)=>link(u,t,title));
+  s=s.replace(/&lt;(https?:\/\/[^\s<>]+?)&gt;/g,(m,u)=>link(u,u));
+  s=s.replace(/(^|[\s(])(https?:\/\/[^\s<\u0000\u0001]*[^\s<\u0000\u0001.,;:!?)*_])/g,(m,a,u)=>a+link(u,u));
   s=s.replace(/\[\^([^\]]+)\]/g,'<sup class="fn">$1</sup>');          // footnote refs → superscript
+  s=s.replace(/_{3,}/g,m=>lit(m));                                    // ______ is a blank to fill in
+  s=s.replace(/\*{3}(?=[^\s*])([^*\n]*?[^\s*])\*{3}/g,"<strong><em>$1</em></strong>");
+  // italics, bold, italics again: whichever of the two is inside the other
+  const em=()=>{s=s.replace(/(^|[^\w*])\*(?=[^\s*])([^*\n]*?[^\s*])\*/g,"$1<em>$2</em>");};
+  em();
   s=s.replace(/(\*\*|__)(?=\S)([\s\S]*?\S)\1/g,"<strong>$2</strong>");
-  s=s.replace(/(^|[\s(>])\*(?=\S)([^*\n]+?\S)\*/g,"$1<em>$2</em>");
-  s=s.replace(/(^|[\s(>])_(?=\S)([^_\n]+?\S)_(?![A-Za-z0-9])/g,"$1<em>$2</em>");
+  em();
+  s=s.replace(/(^|[^\w])_(?=\S)([^_\n]*?[^\s_])_(?![A-Za-z0-9_])/g,"$1<em>$2</em>");
   s=s.replace(/~~(?=\S)([^~]+?\S)~~/g,"<del>$1</del>");
-  s=s.replace(/\u0000(\d+)\u0000/g,(m,i)=>`<code>${codes[+i]}</code>`);
+  s=s.replace(/\s*\u0003\s*/g,"<br>");                               // hard line breaks (see mdToHtml)
   s=s.replace(/\u0001(\d+)\u0001/g,(m,i)=>lits[+i]);
+  s=s.replace(/\u0000(\d+)\u0000/g,(m,i)=>`<code>${codes[+i]}</code>`);
   return s;
 }
 const CALLOUT_LABELS={story:"Story",project:"In our project",gotcha:"Gotcha",note:"Note",tip:"Tip",
@@ -1138,15 +1151,21 @@ function mdToHtml(md){
   let pbuf=[];
   while(i<lines.length){
     let ln=lines[i];
-    const fence=ln.match(/^\s*(`{3,}|~{3,})\s*([\w+-]*)/);
-    if(fence){flushP(pbuf);let code=[];i++;const f=fence[1][0];
-      while(i<lines.length&&!new RegExp("^\\s*"+(f==="`"?"`{3,}":"~{3,}")+"\\s*$").test(lines[i])){code.push(lines[i]);i++;}
+    // ```code``` on one line is inline code, not the start of a block
+    const fence=ln.match(/^\s*(`{3,}(?=[^`]*$)|~{3,})\s*([\w+-]*)/);
+    if(fence){flushP(pbuf);let code=[];i++;
+      // closed by the same character, at least as many: ```` can hold a ``` block
+      const end=new RegExp("^\\s*"+fence[1][0]+"{"+fence[1].length+",}\\s*$");
+      while(i<lines.length&&!end.test(lines[i])){code.push(lines[i]);i++;}
       i++;out.push(`<pre><code${fence[2]?` class="lang-${esc(fence[2])}"`:""}>`+esc(code.join("\n"))+"</code></pre>");continue;}
     let t=ln.trim();
     if(t===""){flushP(pbuf);i++;continue;}
     if(/^(-{3,}|\*{3,}|_{3,})$/.test(t.replace(/\s/g,""))&&/^[-*_\s]+$/.test(t)){flushP(pbuf);out.push("<hr>");i++;continue;}
     if(/^<!--[\s\S]*?-->$/.test(t)){i++;continue;}                   // importer markers / comments
-    let h=t.match(/^(#{1,6})\s+(.*?)\s*#*$/);
+    if(t.startsWith("<!--")&&!t.includes("-->")){                     // a comment over several lines
+      const e=lines.findIndex((x,k)=>k>i&&x.includes("-->"));
+      if(e>0){flushP(pbuf);i=e+1;continue;}}
+    let h=t.match(/^(#{1,6})\s+(.*?)(?:\s+#+)?$/);                    // "## C#" keeps its #
     if(h){flushP(pbuf);const l=h[1].length;out.push(`<h${l}>`+inline(h[2])+`</h${l}>`);i++;continue;}
     if(/^!\[[^\]]*\]\([^)]+\)\s*$/.test(t)){flushP(pbuf);
       // a standalone image is a figure; its "title" becomes the caption
@@ -1165,14 +1184,16 @@ function mdToHtml(md){
       out.push(renderTable(rows));continue;}
     if(/^([-*+]|\d+[.)])\s+/.test(t)){flushP(pbuf);
       const res=parseList(lines,i);out.push(res.html);i=res.i;continue;}
-    pbuf.push(t);i++;
+    // two spaces or a backslash at the end of a line: the author wants the break
+    pbuf.push(/( {2,}|\\)$/.test(ln)&&i+1<lines.length&&lines[i+1].trim()?t.replace(/\\$/,"")+"\u0003":t);i++;
   }
   flushP(pbuf);
   return out.join("\n");
 }
 function splitRow(r){
-  r=r.replace(/^\|/,"").replace(/\|\s*$/,"");
-  return r.split("|").map(c=>c.trim());
+  // "\|" is a pipe inside a cell, not a border
+  r=r.replace(/\\\|/g,"\u0002").replace(/^\|/,"").replace(/\|\s*$/,"");
+  return r.split("|").map(c=>c.trim().replace(/`[^`]*`/g,m=>m.replace(/\u0002/g,"|")).replace(/\u0002/g,"\\|"));
 }
 function renderTable(rows){
   if(rows.length<2) return "<p>"+inline(rows.join(" "))+"</p>";
@@ -1186,31 +1207,37 @@ function renderTable(rows){
   body.forEach(r=>{h+="<tr>";splitRow(r).forEach((c,i)=>h+=`<td${al(i)}>`+inline(c)+"</td>");h+="</tr>";});
   return h+"</tbody></table></div>";
 }
+const LIST_RE=/^(\s*)([-*+]|\d+[.)])(\s+)(.*)$/;
+const indentOf=l=>l.match(/^\s*/)[0].replace(/\t/g,"    ").length;
 function parseList(lines,i){
-  // returns {html, i}; supports one nesting level by indent
-  let html="",stack=[];
-  const itemRe=/^(\s*)([-*+]|\d+[.)])\s+(.*)$/;
-  const open=(ord)=>{html+=ord?"<ol>":"<ul>";stack.push(ord?"ol":"ul");};
-  const close=()=>{html+="</"+stack.pop()+">";};
-  let prevIndent=-1;
+  // returns {html, i}. An item owns every following line indented under it —
+  // paragraphs, code, deeper lists — and is rendered like a small document.
+  const m0=lines[i].match(LIST_RE),base=indentOf(lines[i]),ord=/^\d/.test(m0[2]);
+  const start=ord?parseInt(m0[2],10):1;
+  let html="";
+  const blankTo=k=>{while(k<lines.length&&!lines[k].trim())k++;return k;};
   while(i<lines.length){
-    const m=lines[i].match(itemRe);
-    if(!m){ // continuation line (indented, non-empty)?
-      if(lines[i].trim()!==""&&/^\s{2,}/.test(lines[i])&&stack.length){
-        html=html.replace(/<\/li>$/,"")+" "+inline(lines[i].trim())+"</li>";i++;continue;}
-      break;}
-    const indent=Math.floor(m[1].replace(/\t/g,"  ").length/2);
-    const ord=/^\d/.test(m[2]);
-    if(stack.length===0){open(ord);prevIndent=indent;}
-    else if(indent>prevIndent){html=html.replace(/<\/li>$/,"");open(ord);prevIndent=indent;}
-    else if(indent<prevIndent&&stack.length>1){close();html+="</li>";prevIndent=indent;}
-    const task=m[3].match(/^\[([ xX])\]\s+(.*)$/);   // GitHub-style task list items
-    if(task)html+=`<li class="task"><input type="checkbox" disabled${task[1]!==" "?" checked":""}>${inline(task[2])}</li>`;
-    else html+="<li>"+inline(m[3])+"</li>";
-    i++;
+    const m=lines[i].match(LIST_RE);
+    if(!m||indentOf(lines[i])>base+1||indentOf(lines[i])<base-1||/^\d/.test(m[2])!==ord)break;
+    const body=[];i++;
+    while(i<lines.length){
+      const k=blankTo(i);
+      if(k>=lines.length||indentOf(lines[k])<base+2)break;
+      while(i<k){body.push("");i++;}
+      body.push(lines[i].replace(/^\s*/,w=>w.replace(/\t/g,"    ")));i++;
+    }
+    const ind=Math.min(...body.filter(Boolean).map(indentOf));
+    const task=m[4].match(/^\[([ xX])\]\s+(.*)$/);   // GitHub-style task list items
+    // "1. + hybrid search" means the plus sign, not a list inside the item
+    const first=(task?task[2]:m[4]).replace(/^([-*+]|\d+(?=[.)]))(?=[.)]?\s)/,(x,c)=>/\d/.test(c)?c+"\\":"\\"+c);
+    const inner=mdToHtml([first,...body.map(l=>l.slice(ind))].join("\n"))
+      .replace(/^<p>([\s\S]*?)<\/p>\n?/,"$1");       // its first paragraph sits right in the <li>
+    html+=task?`<li class="task"><input type="checkbox" disabled${task[1]!==" "?" checked":""}>${inner}</li>`:`<li>${inner}</li>`;
+    // a blank line between items doesn't end the list (or restart its numbers)
+    const k=blankTo(i),nx=k<lines.length&&lines[k].match(LIST_RE);
+    if(k>i&&nx&&Math.abs(indentOf(lines[k])-base)<2&&/^\d/.test(nx[2])===ord&&!/^([-*]\s*){3,}$/.test(lines[k].trim()))i=k;
   }
-  while(stack.length)close();
-  return {html,i};
+  return {html:(ord?`<ol${start!==1?` start="${start}"`:""}>`:"<ul>")+html+(ord?"</ol>":"</ul>"),i};
 }
 
 /* run fn on the next frame. A page that isn't visible (phone locked while
@@ -3176,6 +3203,9 @@ function studioTick(epoch,map){
   stTimer=setInterval(()=>{
     if(epoch!==kEpoch||a.dataset.kind!=="studio"){studioStopTick();return;}
     if(a.paused||!a.duration)return;
+    // a stretch that speaks nothing on the page (its text was removed since): skip it
+    const k=map.chunks.findIndex(c=>a.currentTime>=c[2]&&a.currentTime<c[3]);
+    if(k>=0&&map.chunks[k][0]===map.chunks[k][1]&&map.chunks[k+1]){a.currentTime=map.chunks[k+1][2];return;}
     const w=studioWordAt(map,a.currentTime);
     if(w!==ttsIdx)ttsSetWord(w);
     if("mediaSession"in navigator&&navigator.mediaSession.setPositionState){
@@ -6053,7 +6083,7 @@ function htmlToMd(doc,ctx){
       }
       flush();
       const lvl=headingLevel(n);
-      if(lvl){const h=inline(n).replace(/\s+/g," ").trim();if(h)push("#".repeat(lvl)+" "+h.replace(/\s*#+\s*$/,""));return;}
+      if(lvl){const h=inline(n).replace(/\s+/g," ").trim();if(h)push("#".repeat(lvl)+" "+h.replace(/\s+#+\s*$/,""));return;}
       if(t==="br"){buf+="\n";return;}
       if(t==="hr"){push("---");return;}
       if(t==="pre"){
@@ -6299,7 +6329,7 @@ async function parseEpub(buf,fileName,progressCb){
         const firstLine=p.md.split("\n")[0].replace(/^#+\s*/,"").trim();
         t=(firstLine.length<=80&&!/[.!?,;:]$/.test(firstLine))?firstLine:(chapters.length?`Section ${chapters.length+1}`:"Front Matter");
       }
-      t=t.replace(/\s*#+\s*$/,"");
+      t=t.replace(/\s+#+\s*$/,"");
       // leading heading / bold lines that merely spell the TOC title again
       // ("THE SLOW-CARB DIET I" + "How to Lose 20 Pounds…") are dropped, then
       // the chapter is given one clean H1 (the reader's TOC uses it)
