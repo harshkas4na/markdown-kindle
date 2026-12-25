@@ -1,0 +1,268 @@
+#!/usr/bin/env node
+/* Drives the built reader in headless Chrome and checks the things that have
+   broken before. Needs Chrome and `npm install` in tools/podcast.
+
+     python3 tools/build-reader.py && node tools/test-reader.mjs [group …]
+
+   Nothing leaves this machine: GitHub is faked in-page for the sync and
+   archive checks, and every run uses a throwaway browser profile. */
+import { spawn } from "node:child_process";
+import { AsyncLocalStorage } from "node:async_hooks";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { chromium } from "./podcast/node_modules/playwright-core/index.mjs";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const PORT = 8123, BASE = `http://127.0.0.1:${PORT}/`;
+let failed = 0, passed = 0;
+// groups run at the same time; each one's lines are kept together
+const group = new AsyncLocalStorage(), log = t => group.getStore().push(t);
+const check = (ok, what, extra) => { ok ? passed++ : failed++; log(`${ok ? "  ok  " : "  FAIL"} ${what}${ok || extra === undefined ? "" : "  → " + JSON.stringify(extra)}`); };
+const section = t => log("\n" + t);
+
+const srv = spawn("python3", ["-c", `import http.server;from devserver import ReaderHandler as H;http.server.ThreadingHTTPServer(("127.0.0.1",${PORT}),H).serve_forever()`],
+  { cwd: path.join(ROOT, "tools"), stdio: "ignore" });
+for (let i = 0; i < 50; i++) { try { await fetch(BASE + "sw.js"); break; } catch { await new Promise(r => setTimeout(r, 100)); } }
+
+const browser = await chromium.launch({ channel: "chrome", headless: true, args: ["--autoplay-policy=no-user-gesture-required"] });
+const errors = [];
+/* a fresh device, already unlocked */
+async function device(opts = {}) {
+  const ctx = await browser.newContext({ viewport: opts.viewport || { width: 1000, height: 800 }, serviceWorkers: opts.sw ? "allow" : "block" });
+  if (!opts.locked) await ctx.addInitScript(() => localStorage.setItem("hkr.unlocked", "1"));
+  await ctx.addInitScript(() => { window.confirm = window.alert = () => { throw new Error("dialog"); }; });
+  const page = await ctx.newPage();
+  page.on("pageerror", e => { errors.push(e.message); });
+  await page.goto(BASE + (opts.hash || ""));
+  await page.waitForFunction(() => typeof booted !== "undefined" && (booted || !document.getElementById("locked").classList.contains("hidden")));
+  return page;
+}
+const open = async (page, id, wait = 350) => { await page.evaluate(id => nav("#c/" + encodeURIComponent(id)), id); await page.waitForFunction(id => cur >= 0 && CHAPTERS[cur].id === id, id); await page.waitForTimeout(wait); };
+
+const groups = {
+async reading() {
+  const p = await device();
+  // a book of our own: known text, known lengths
+  await p.evaluate(async () => {
+    const para = n => Array.from({ length: n }, (_, i) => `Sentence number ${i} talks about liquidity and pools.`).join(" ");
+    await importFiles([new File([`# Tiny one\n\nJust a line.\n\n# Tiny two\n\nAnother line.\n\n# Listy\n\n- alpha item\n- beta item\n\nThe word liquidity and again liquidity here.\n\n| a | b |\n|---|---|\n| one | two |\n\n# Long\n\n${Array.from({ length: 30 }, () => para(6)).join("\n\n")}\n\nThe purple walrus & friends sing loudly.\n\n| head | cell |\n|---|---|\n| purple | table words |\n`], "Test Book.md")]);
+  });
+  const T = await p.evaluate(() => Object.values(BOOKS).find(b => b.title === "Test Book").chapters.map(i => CHAPTERS[i].id));
+
+  section("Progress");
+  await open(p, T[0]);
+  check(await p.evaluate(() => pageCount === 1), "the tiny chapter is one page");
+  await p.evaluate(() => next()); await p.waitForTimeout(700);
+  check(await p.evaluate(id => chPct(id) === 1 && CHAPTERS[cur].title === "Tiny two", T[0]), "a one-page chapter is finished by going on to the next", await p.evaluate(id => progress[id], T[0]));
+  await open(p, T[0]);
+  check(await p.evaluate(id => chPct(id) === 1, T[0]), "…and stays finished when opened again");
+  await open(p, T[3]);
+  await p.evaluate(() => { goTo(3); goTo(5); goTo(2); }); await p.waitForTimeout(350);
+  const st = await p.evaluate(id => ({ far: chPct(id), pct: progress[id].pct, want: 5 / (pageCount - 1), at: 2 / (pageCount - 1), words: stats.days[todayKey()] }), T[3]);
+  check(Math.abs(st.far - st.want) < 1e-6 && Math.abs(st.pct - st.at) < 1e-6, "paging back keeps the furthest point", st);
+  await p.evaluate(() => { goTo(5); goTo(2); });
+  check(await p.evaluate(w => stats.days[todayKey()] === w, st.words), "re-reading doesn't count the same words twice");
+  await p.evaluate(() => nav("")); await p.waitForTimeout(500); await open(p, T[3]);
+  check(await p.evaluate(() => page === 2), "reopening returns to the page");
+  const t0 = await p.evaluate(id => progress[id].t, T[3]);
+  await p.evaluate(() => reflowKeepingPct(() => { S.fs = 22; applySettings(); })); await p.waitForTimeout(500);
+  check(await p.evaluate(([id, t]) => progress[id].t === t, [T[3], t0]), "a font change is not a new reading position");
+
+  section("Pages");
+  await p.evaluate(() => { S.mode = "scroll"; applySettings(); }); await open(p, T[1]); await open(p, T[3]);
+  await p.keyboard.press("End"); await p.waitForTimeout(400);
+  check(await p.evaluate(() => curPct() > .98 && +$("slider").value > 95), "scroll mode: End and the slider work");
+  await p.evaluate(() => { S.mode = "page"; applySettings(); });
+
+  section("Search");
+  const found = await p.evaluate(async () => {
+    nav("#search"); await new Promise(r => setTimeout(r, 400));
+    const i = $("pageSearchBox"); i.value = "purple walrus"; i.dispatchEvent(new Event("input")); await new Promise(r => setTimeout(r, 1500));
+    const n = document.querySelectorAll(".sres").length, html = document.querySelector(".sres").innerHTML;
+    document.querySelector(".sres").click(); await new Promise(r => setTimeout(r, 900));
+    const m = content.querySelector("mark.found"); const q = m && m.getBoundingClientRect(), v = pages.getBoundingClientRect();
+    return { n, html, text: m && m.textContent, visible: !!q && q.left >= v.left && q.right <= v.right, page };
+  });
+  check(found.text && /purple/.test(found.text) && found.visible && found.page > 0, "a result opens at the passage", found);
+  check(await p.evaluate(() => { const r = searchChapters("amp"); return !/&<mark>/.test(searchResultsHtml("amp", { ...r, results: [{ c: CHAPTERS[0], snip: "R&D amp", score: 1, at: 0 }] })); }), "matches are not marked inside &amp;");
+  await p.goBack(); await p.waitForTimeout(500);
+  check(await p.evaluate(() => $("pageSearchBox").value === "purple walrus" && !!document.querySelector(".sres")), "going back keeps the results");
+
+  section("Highlights");
+  await open(p, T[2]);
+  const hl = await p.evaluate(() => {
+    const el = [...content.querySelectorAll("p")].find(x => /again liquidity/.test(x.textContent)), n = el.firstChild, k = n.nodeValue.lastIndexOf("liquidity");
+    const sel = getSelection(), r = document.createRange(); r.setStart(n, k); r.setEnd(n, k + 9); sel.removeAllRanges(); sel.addRange(r);
+    highlightSelection(false);
+    const m = content.querySelector("mark.hl"), before = m.previousSibling.nodeValue;
+    const li = content.querySelectorAll("li"), r2 = document.createRange(); r2.setStart(li[0].firstChild, 0); r2.setEnd(li[1].firstChild, 4); sel.removeAllRanges(); sel.addRange(r2);
+    highlightSelection(false);
+    return { before, n: content.querySelectorAll("mark.hl").length, li: [...content.querySelectorAll("li mark")].map(x => x.textContent) };
+  });
+  check(/again $/.test(hl.before), "the second occurrence is marked, not the first", hl);
+  check(hl.li.join("|") === "alpha item|beta", "a selection across list items is drawn", hl);
+  await open(p, T[1]); await open(p, T[2]);
+  check(await p.evaluate(() => /again $/.test(content.querySelector('mark.hl[data-hl="0"]').previousSibling.nodeValue) && content.querySelectorAll("li mark").length === 2), "both survive reopening");
+
+  check(await p.evaluate(() => ttsSpokenWord("constructor") === "constructor" && ttsSpokenWord("UHI,") === "U H I,"), "\"constructor\" is spoken as a word");
+  await open(p, T[3]);
+  const tbl = await p.evaluate(async () => {
+    S.ttsVoice = ""; ttsBuildWords(); const i = ttsT.texts.lastIndexOf("words"); goTo(pageCount - 1, false); ttsSetWord(i); await new Promise(r => setTimeout(r, 400));
+    return { page, pageCount, td: !!ttsWords[i].closest("td") };
+  });
+  check(tbl.td && tbl.page >= tbl.pageCount - 2, "reading a table stays on its page", tbl);
+  await p.context().close();
+},
+async columns() {
+  section("Two columns");
+  const wide = await device({ viewport: { width: 1400, height: 800 } });
+  const cols = await wide.evaluate(async () => {
+    S.cols = "2"; S.mode = "page"; applySettings(); const out = [];
+    for (const c of CHAPTERS.filter(c => c.words > 300 && c.words < 1500).slice(0, 12)) {
+      nav("#c/" + encodeURIComponent(c.id));
+      while (cur !== c.idx) await new Promise(r => setTimeout(r, 30));
+      await new Promise(r => setTimeout(r, 450));
+      const lastEl = [...content.querySelectorAll("*")].pop(); goTo(pageCount - 1, false); await new Promise(r => setTimeout(r, 30));
+      const q = lastEl.getBoundingClientRect(), v = pages.getBoundingClientRect();
+      out.push(q.left >= v.left - 2 && q.right <= v.right + 2);
+    } return out;
+  });
+  check(cols.every(Boolean), "two columns: the last page always shows the end of the chapter", cols);
+  await wide.context().close();
+},
+async listen() {
+  section("Listen");
+  const p = await device();
+  const nar = await p.evaluate(() => { const b = Object.values(BOOKS).find(b => b.chapters.filter(i => NARRATED[CHAPTERS[i].id]).length > 2); return b && CHAPTERS[b.chapters.find((i, k) => NARRATED[CHAPTERS[i].id] && NARRATED[(CHAPTERS[b.chapters[k + 1]] || {}).id])].id; });
+  if (nar) {
+    const sync = await p.evaluate(async () => {
+      const bad = []; S.ttsVoice = "studio";
+      for (const c of CHAPTERS) if (NARRATED[c.id]) {
+        const d = document.createElement("div"); d.innerHTML = mdToHtml(c.md);
+        const m = await (await fetch(NARRATED[c.id].m)).json(); if (m.words !== ttsTokenize(d, false).texts.length) bad.push(c.id);
+      } return bad;
+    });
+    check(!sync.length, "every studio timing map matches the words on the page", sync);
+    // lock the phone: no animation frames, page hidden — the next chapter must still start
+    await open(p, nar);
+    await p.evaluate(async () => {
+      S.ttsVoice = "studio"; ui.studioIntro = true; ttsOpen(true);
+      Object.defineProperty(document, "visibilityState", { get: () => window._hidden ? "hidden" : "visible", configurable: true });
+    });
+    await p.waitForFunction(() => { const a = $("ttsAudio"); return a.dataset.kind === "studio" && a.currentTime > .3; }, null, { timeout: 20000 });
+    const from = await p.evaluate(() => { window._hidden = true; window.requestAnimationFrame = () => 0; const a = $("ttsAudio"); a.currentTime = a.duration - .6; return cur; });
+    const went = await p.waitForFunction(f => { const a = $("ttsAudio"); return cur !== f && a.dataset.kind === "studio" && !a.paused && a.currentTime > .3; }, from, { timeout: 15000, polling: 200 }).then(() => true, () => false);
+    check(went, "with the screen off, the next chapter starts by itself", await p.evaluate(() => ({ cur, kind: $("ttsAudio").dataset.kind, sp: ttsSpeaking })));
+    await p.evaluate(() => { ttsSleepMin = -1; const a = $("ttsAudio"); a.currentTime = a.duration - .5; });
+    await p.waitForTimeout(2500);
+    check(await p.evaluate(f => !ttsSpeaking && cur === f + 1 && ttsSleepMin === 0, from), "sleep timer stops at the end of the chapter");
+  }
+  await p.context().close();
+},
+async lock() {
+  section("Site lock");
+  const L = await device({ locked: true, hash: "#s/b/nothing-like-this" });
+  if (await L.evaluate(() => !!ACCESS_HASH)) {
+    const locked = () => L.evaluate(() => !$("locked").classList.contains("hidden"));
+    check(await locked(), "an invented share link shows the lock screen");
+    for (const h of ["#s/b/constructor", "#s/c/x", "#%E0%A4%A"]) { await L.evaluate(h => { location.hash = h; }, h); await L.waitForTimeout(200); check(await locked(), `${h} stays locked`); }
+    await L.evaluate(() => { location.hash = "#s/b/" + encodeURIComponent(Object.keys(BOOKS)[0]); }); await L.waitForTimeout(500);
+    check(!await locked(), "a real share link opens");
+  } else log("  (site lock is off in this build)");
+  await L.context().close();
+},
+async sync() {
+  section("Sync between two devices");
+  const repo = { file: null, sha: 0, puts: 0, private: true, conflict: 0 };
+  const fakeGitHub = async page => page.route("https://api.github.com/**", async route => {
+    const q = route.request(), u = new URL(q.url()), cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" };
+    const send = (status, body) => route.fulfill({ status, headers: cors, contentType: "application/json", body: JSON.stringify(body) });
+    if (q.method() === "OPTIONS") return send(200, {});
+    if (u.pathname === "/repos/me/notes") return send(200, { private: repo.private });
+    if (q.method() === "GET") return repo.file ? send(200, { sha: String(repo.sha), content: repo.file.replace(/(.{60})/g, "$1\n") }) : send(404, { message: "Not Found" });
+    const b = JSON.parse(q.postData());
+    if (repo.conflict-- > 0 || (repo.file ? b.sha !== String(repo.sha) : b.sha)) return send(409, { message: "conflict" });
+    repo.file = b.content; repo.sha++; repo.puts++; return send(200, {});
+  });
+  const A = await device(), B = await device(); await fakeGitHub(A); await fakeGitHub(B);
+  const connect = async page => {
+    await page.evaluate(() => { syncSetup(); }); await page.fill("#sheetIn", "me/notes"); await page.click('#sheet [data-act="ok"]');
+    await page.waitForTimeout(100); await page.fill("#sheetIn", "tok"); await page.click('#sheet [data-act="ok"]'); await page.waitForTimeout(600);
+  };
+  repo.private = false; await connect(A);
+  check(await A.evaluate(() => !syncOn()), "a public repo is refused"); repo.private = true;
+  const id = await A.evaluate(() => CHAPTERS.find(c => c.words > 2500 && c.words < 5000).id);
+  await A.evaluate(id => { highlights[id] = [{ text: "from A “quoted” ünï", t: 1 }, { text: "will be deleted", t: 2 }]; store.set("highlights", highlights); stats.days = { "2026-01-01": 100 }; store.set("stats", stats); ttsDict.uniswap = "you nee"; }, id);
+  await B.evaluate(id => { highlights[id] = [{ text: "from B", t: 3 }]; store.set("highlights", highlights); stats.days = { "2026-01-01": 50 }; store.set("stats", stats); }, id);
+  await connect(A); await connect(B); const run = page => page.evaluate(() => syncRun());
+  await run(A);
+  const texts = page => page.evaluate(id => (highlights[id] || []).map(h => h.text + (h.note ? "+" + h.note : "")).sort().join("|"), id);
+  check(await texts(A) === await texts(B) && (await texts(A)).split("|").length === 3, "both have all highlights", [await texts(A), await texts(B)]);
+  check(await B.evaluate(() => dayTotals("d")["2026-01-01"] === 150 && ttsDict.uniswap === "you nee"), "reading time adds up over devices");
+  await run(B); await run(A); await run(B);
+  check(await A.evaluate(() => dayTotals("d")["2026-01-01"] === 150), "…and doesn't grow by syncing again");
+  const puts = repo.puts; await run(A); await run(B); check(repo.puts === puts, "nothing changed, nothing written");
+  await A.evaluate(id => { removeHighlight(id, highlights[id].findIndex(h => h.t === 2)); }, id);
+  await B.evaluate(id => { const h = highlights[id].find(h => h.t === 1); h.note = "note"; h.u = Date.now(); store.set("highlights", highlights); }, id);
+  await run(A); repo.conflict = 1; await run(B); await run(A);
+  check(await texts(A) === "from A “quoted” ünï+note|from B" && await texts(B) === await texts(A), "a deletion and an edit both arrive, through a write conflict", [await texts(A), await texts(B)]);
+  await open(A, id); await A.evaluate(() => goTo(4)); await A.waitForTimeout(400); await run(A);
+  await open(B, id); await run(B); await B.waitForTimeout(300);
+  const jump = await B.evaluate(() => $("toast") && $("toast").textContent);
+  await B.evaluate(() => $("toast").querySelector(".go").click()); await B.waitForTimeout(500);
+  check(/other device/.test(jump) && await B.evaluate(() => page === 4), "the other device offers the page you were on", jump);
+  repo.file = null; repo.sha = 0; await run(A);
+  check((await texts(A)).split("|").length === 2 && repo.file, "a deleted sync file never deletes your data");
+  check(await A.evaluate(() => { SY.base = {}; const d = {}; DATA_KEYS.forEach(k => d[k] = store.get(k, null)); return !JSON.stringify(d).includes("tok\"") && !DATA_KEYS.includes("sync"); }), "the token is not in backups");
+
+  section("Archive from the phone");
+  const calls = [];
+  await A.unroute("https://api.github.com/**");
+  await A.route("https://api.github.com/**", async route => {
+    const q = route.request(), u = new URL(q.url()).pathname; const h = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" };
+    if (q.method() !== "OPTIONS") calls.push([q.method(), u, q.postData()]);
+    const known = /\/git\/(ref\/heads\/main|commits\/?.*|trees\/?.*)$/.test(u) && q.method() !== "PATCH" || (q.method() === "PATCH" && /\/git\/refs\/heads\/main$/.test(u)) || q.method() === "OPTIONS";
+    return route.fulfill({ status: known ? 200 : 404, headers: h, contentType: "application/json", body: JSON.stringify({ sha: "s", object: { sha: "h" }, tree: q.method() === "GET" && /trees/.test(u) ? [{ path: "library/x/y/1.md", type: "blob", mode: "100644", sha: "b" }] : { sha: "t" } }) });
+  });
+  const arch = await A.evaluate(async () => { ghKey = "k"; ui.ghRepo = "me/lib"; try { return await ghRemoveBook({ id: "x/y", title: "Y" }, true); } catch (e) { return e.message; } });
+  check(arch === true, "the commit is made with GitHub's real endpoints", arch);
+  check(!/claude|co-authored/i.test((calls.find(c => c[1].endsWith("/git/commits")) || [])[2] || ""), "its message is only the message");
+  await A.context().close(); await B.context().close();
+},
+async offline() {
+  section("Import");
+  const I = await device();
+  const imp = await I.evaluate(async () => {
+    pasteBook(); await new Promise(r => setTimeout(r, 50)); $("sheetIn").value = "A pasted article\n\nFirst paragraph here.\n\nSecond paragraph."; document.querySelector('#sheet [data-act="ok"]').click();
+    await new Promise(r => setTimeout(r, 900)); const b = Object.values(BOOKS).find(b => b.local); return b && { t: b.title, md: CHAPTERS[b.chapters[0]].md };
+  });
+  check(imp && imp.t === "A pasted article" && /Second paragraph/.test(imp.md), "pasted text becomes a book", imp);
+  await I.context().close();
+
+  section("Offline");
+  const O = await device({ sw: true });
+  await O.evaluate(() => navigator.serviceWorker.ready); await O.waitForTimeout(1500);
+  await O.reload(); await O.waitForFunction(() => booted && navigator.serviceWorker.controller);
+  const feed = fs.existsSync(path.join(ROOT, "podcast")) && fs.readdirSync(path.join(ROOT, "podcast")).map(d => `podcast/${d}/feed.xml`).find(f => fs.existsSync(path.join(ROOT, f)));
+  if (feed) {
+    const tab = await O.context().newPage(); const r = await tab.goto(BASE + feed).catch(() => null);
+    check(!r || !/<!doctype html>/i.test(await r.text().catch(() => "")), "a podcast feed opens as itself"); await tab.close();
+  }
+  await O.context().setOffline(true); await O.reload();
+  check(await O.waitForFunction(() => booted && CHAPTERS.length > 0, null, { timeout: 15000 }).then(() => true, () => false), "the library opens with no connection");
+  check(await O.evaluate(() => crossOriginIsolated), "the page is isolated (threads for the live voice)");
+  await O.context().close();
+},
+};
+
+const want = process.argv.slice(2), names = Object.keys(groups).filter(n => !want.length || want.includes(n));
+if (!names.length) { console.error("groups: " + Object.keys(groups).join(", ")); failed++; }
+await Promise.all(names.map(name => group.run([], async () => {
+  try { await groups[name](); } catch (e) { failed++; log(`  FAIL ${name} stopped: ${e.stack || e}`); }
+  console.log(group.getStore().join("\n"));
+})));
+if (errors.length) { failed++; console.log("\n  FAIL script errors in the page:", errors); }
+await browser.close(); srv.kill();
+console.log(`\n${passed} passed, ${failed} failed`);
+process.exit(failed ? 1 : 0);
