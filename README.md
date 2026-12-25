@@ -304,36 +304,24 @@ Top-to-bottom map:
   links to a per-book "Highlights" page listing them all.
 - **Bookmarks**: the ⚑ button (or `B`) marks the current page; bookmarks are
   listed on the book's TOC and jump back to the exact spot.
-- **Listen (read aloud)**: the 🔊 button starts **Kokoro Heart**, the same neural
-  voice the screen tutor uses — not the robotic iPhone voice. The model downloads
-  once (~170 MB, `uint8`) into this browser and then works offline. The page is
-  served cross-origin isolated by `sw.js` so the voice runs on several threads —
-  on the first visit it runs on one, from the second visit on it's ~3× faster. Bella, Nicole, Michael,
-  Emma and George are in the same download. The phone's own voices stay in the
-  picker under "This device" (☁ marks online system voices). Books tagged with a
-  non-English language start on the device voice, because Kokoro here is English.
-  A bottom bar gives play/pause, a tracker, speed (0.5×–2.5×) and the voice
-  picker. The word being spoken is highlighted and the page follows it; tap a
-  word to jump there. Sentences are spoken whole; several chunks are made ahead
-  of the one playing, and with the bar open the rest of the chapter and the start
-  of the next one are made in the background. Made audio is kept in Cache Storage
-  (`kokoro-audio-v1`, oldest chapters dropped past 600 MB), so seeking back,
-  listening again and the next chapter are instant. Kokoro extras in the bar:
-  **⬇ Save chapter** (make it all now — gapless and offline; when saved it becomes
-  **Share audio**, one .wav for Files/AirDrop/any player), **Quotes** (read
-  “dialogue” of 4+ words in a second voice), **🎙 Ask** (ask out loud; Ask AI's
-  answer is spoken, then reading continues), **⟲ Recap** (also automatic when a
-  book is picked up again after 6+ hours, if Ask AI is set up) and **🚗 Car mode**
-  (big buttons, screen kept awake, spoken commands: pause, play, back, next,
-  faster, slower, recap, next chapter — anything else is asked as a question). Code blocks are skipped. A pronunciation layer
-  speaks acronyms letter-by-letter ("UHI" → "U H I"), expands e.g./i.e./etc.,
-  and the 🗣 button adds custom fixes (e.g. "Uniswap" → "you-nee-swap") to a
-  per-browser dictionary that's included in backups. Reading continues into the
-  next chapter. A ⏾ **sleep timer** (5/15/30/60 min, or the end of the chapter) pauses the voice, and
-  lock-screen controls use the audio element (this is real audio, so iOS can
-  keep it going with the screen off — the old Web Speech path could not).
-  **About voices** explains the one-time download and, if you prefer them, how
-  to install a Premium system voice.
+- **Listen (read aloud)**: 🔊 reads the chapter, and the page follows the voice. What
+  you hear is, in this order: a **recording** when the chapter has one (made on the Mac,
+  see Audiobooks), else the **live voice**, made on the device as you listen.
+  The live voice is Supertonic 2, in `voice/`: 68 MB once, then offline. It runs
+  several times faster than speech, also in Safari, and takes a shorter recipe by
+  itself on a slow device. Everything is served from this site — a voice library on a
+  CDN is blocked by Safari in a cross-origin isolated page, which `sw.js` makes this
+  one so the voice can use several threads. Ten voices (Voice menu); English,
+  Spanish, French, Portuguese and Korean books. The device's own system voices are
+  listed underneath.
+  The bar gives play/pause, a tracker, speed (0.5×–2.5×) and voice. Tap a word to
+  jump there. Made audio is kept (Cache Storage, `live-audio-v1`, oldest chapters
+  dropped past 600 MB). In the bar: **⬇ Save chapter** (make it all now; then
+  **Share audio**), **Quotes** (dialogue in a second voice), **🎙 Ask** (ask out loud),
+  **⟲ Recap**, and **🚗 Car mode**. Acronyms are spelled out ("UHI" → "U H I"), e.g./i.e.
+  are expanded, and 🗣 fixes a pronunciation for good. A ⏾ **sleep timer** stops after
+  5/15/30/60 min or at the end of the chapter. Reading goes on into the next chapter,
+  also with the screen off.
 - **Paste text**: 📋 at the bottom of Home turns an article or notes into a book on
   this device. `# Headings` split it into chapters.
 - **A highlight a day**: with three or more highlights, Home shows one of them each
@@ -370,6 +358,45 @@ Top-to-bottom map:
   highlights, bookmarks, vocabulary, reading stats and settings as JSON;
   "⬆ Restore backup" imports it — use this before clearing site data or when
   switching devices.
+
+## Discover: free books, one tap
+
+The **Discover** tab searches about 60,000 free books and adds one to the library with
+one tap, on the phone itself — no computer and no server. They come from **Standard
+Ebooks** (about 1,500 carefully edited classics) and **Project Gutenberg** (English
+titles, from the GITenberg mirror); GitHub serves both to any page. "Look among old
+scans" adds the Internet Archive's scanned books from before 1930, which have reading
+errors. The book is split into chapters and lands on the *On this device* shelf.
+
+The list is in `catalog/` (loaded when Discover is opened). To add new books:
+`python3 tools/build-catalog.py --fresh`.
+
+## Audiobooks: asked for on the phone, made by the Mac
+
+**🎙 Make audiobook** on any book page (imported books too) → which chapters → whose
+voice. The Mac reads the book aloud into files, and each finished chapter downloads to
+the phone by itself, where Listen plays it: instant start, seek anywhere, offline. The
+**Audiobooks** page (bottom of Home) shows progress and time left, with Pause, Resume
+and Remove.
+
+| voice | an hour of audio takes | |
+|---|---|---|
+| Heart | about 5½ min | Kokoro on the Neural Engine, Buddy's voice |
+| Alba, Marius | about 21 min | Pocket TTS, the most human of the quick ones |
+| Ryan | about 90 min | Qwen3-TTS 1.7B, Whisper checks every line |
+
+Set up once: sync must be on (next section), and on the Mac
+
+```bash
+tools/narrate/.venv/bin/python tools/narrate/agent.py --setup   # --stop undoes it
+```
+
+which makes the private repo if there is none and starts the narrator at every login.
+Phone and Mac only ever meet in that repo: the phone leaves the text there, the Mac
+leaves progress and audio on its `mac` branch (one commit, replaced each time, so the
+repo doesn't grow). With the Mac asleep, requests wait. A pause or a restart loses
+nothing. It holds below 25 % battery. Log: `~/Library/Logs/library-narrator.log`; test:
+`tools/narrate/test_agent.py`.
 
 ## Sync between devices
 
@@ -490,12 +517,10 @@ Two more habit helpers on the Home screen: the *Continue reading* card has a
 launched from the home screen it opens on the page you were reading (toggle
 *Open where I left off* in the tools row).
 
-## Studio narration (the good audiobook voice)
+## Studio narration for the public site
 
-Listen's live voices (Kokoro Heart, the phone's own voices) are made *on the
-phone*, sentence by sentence, which is why they stall: an iPhone's CPU makes
-Kokoro about as fast as it speaks, and nothing bigger fits in a browser at all.
-Studio narration moves the work to the Mac. `tools/narrate/narrate.py` renders a
+Audiobooks (above) are private to your devices. This is the other way: recordings that
+ship with the site, for every visitor. Studio narration moves the work to the Mac. `tools/narrate/narrate.py` renders a
 book's chapters with a large narration model (Qwen3-TTS 1.7B or Chatterbox
 Turbo, via Apple's MLX) and writes, next to `index.html`:
 
@@ -510,7 +535,7 @@ The build embeds a chapter → audio table in `index.html`; in the reader a
 any chapter that has it. The phone then only *plays*: it starts at once, skipping
 or dragging the seek bar is instant, highlights follow the voice from the timing
 map, and the service worker keeps heard chapters (plus the next one) for offline.
-Chapters that have no studio audio yet are read live by Heart as before.
+Chapters without a recording are read by the live voice.
 
 ```bash
 # once
@@ -541,7 +566,7 @@ in `NARRATED` at it — the player only needs a URL that supports range requests
 ## Podcast feeds (public)
 
 A book can also be published as a podcast — every chapter an episode, read by
-the same Kokoro voice as Listen, followable in Apple Podcasts (lock screen,
+a Kokoro voice, followable in Apple Podcasts (lock screen,
 CarPlay, downloads) or any podcast app.
 
 ```bash

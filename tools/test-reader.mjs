@@ -294,6 +294,74 @@ async update() {
   await p.click("#updateBar button"); check(await p.waitForFunction(() => typeof BUILD_ID !== "undefined" && BUILD_ID === "bbbbbbbbbb", null, { timeout: 15000 }).then(() => true, () => false), "tapping it updates");
   await p.context().close();
 },
+async discover() {
+  section("Discover");
+  const p = await device();
+  // the two book sites, as they answer: the catalogue is the real one
+  const page = `<html><head><meta charset="utf-8"></head><body><pre>The Project Gutenberg EBook\n*** START OF THIS PROJECT GUTENBERG EBOOK X ***</pre><h1>FRANKENSTEIN</h1><h2>CONTENTS</h2><p>Letter 1</p><h2>Letter 1</h2><p>${"You will <i>rejoice</i> to hear. ".repeat(30)}</p><h2>CHAPTER I.</h2><h3>THE WHALE</h3><p>${"It was a dreary night. ".repeat(30)}</p><h2>CHAPTER II.</h2><p>${"I slept. ".repeat(40)}</p><pre>End of the Project Gutenberg EBook of X\nLICENSE</pre></body></html>`;
+  let asked = [];
+  await p.route("https://raw.githubusercontent.com/**", r => { asked.push(r.request().url()); return /84-h\.htm$/.test(r.request().url()) ? r.fulfill({ headers: { "access-control-allow-origin": "*" }, contentType: "text/plain", body: page }) : r.fulfill({ status: 404, headers: { "access-control-allow-origin": "*" }, body: "" }); });
+  await p.evaluate(() => nav("#find")); await p.waitForFunction(() => document.querySelectorAll(".fbook").length > 20);
+  check(true, "opens with books to pick from");
+  await p.fill("#findBox", "frankenstein shelley"); await p.waitForFunction(() => /books?$/.test(($("findOut").querySelector(".snone") || {}).textContent || ""), null, { timeout: 20000 });
+  const src = await p.evaluate(() => [...document.querySelectorAll(".fget")].map(b => b.dataset.src));
+  check(src.includes("pg:84") && src.length > 1, "finds a book among 60,000 by title and author", src);
+  await p.click('.fget[data-src="pg:84"]'); await p.waitForFunction(() => document.querySelector('.fget[data-src="pg:84"]').textContent === "Open", null, { timeout: 10000 }).catch(() => {});
+  const bk = await p.evaluate(() => { const b = haveBook("pg:84"); return b && b.chapters.map(i => [CHAPTERS[i].title, CHAPTERS[i].md]); });
+  check(bk && bk.map(c => c[0]).join("|") === "Letter 1|Chapter I: THE WHALE|Chapter II" && /\*rejoice\*/.test(bk[0][1]), "one tap puts it in the library, in chapters", bk && bk.map(c => c[0]));
+  check(bk && !bk.some(c => /gutenberg/i.test(c[1])), "without Gutenberg's licence pages");
+  await p.click('.fget[data-src="pg:84"]'); await p.waitForTimeout(500);
+  check(await p.evaluate(() => /Frankenstein/.test(toc.textContent) && /#b\//.test(curHash())), "the button then opens it");
+  await p.context().close();
+},
+async audiobook() {
+  section("Audiobooks from the Mac");
+  const p = await device(), files = {}, blobs = {}, dir = path.join(ROOT, "audio"); let status = null, rev = 0;
+  const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" };
+  await p.route("https://api.github.com/**", r => {
+    const q = r.request(), u = new URL(q.url()), f = u.pathname.replace("/repos/me/notes/contents/", ""), send = (s, b) => r.fulfill({ status: s, headers: cors, contentType: "application/json", body: JSON.stringify(b) });
+    if (q.method() === "OPTIONS") return send(200, {});
+    const m = u.pathname.match(/\/git\/blobs\/(\w+)$/); if (m) return blobs[m[1]] ? r.fulfill({ status: 200, headers: cors, body: blobs[m[1]] }) : send(404, {});
+    if (f === "status.json" && u.searchParams.get("ref") === "mac") return status ? send(200, { sha: "s", content: Buffer.from(JSON.stringify(status)).toString("base64") }) : send(404, {});
+    if (q.method() === "PUT") { files[f] = JSON.parse(Buffer.from(JSON.parse(q.postData()).content, "base64").toString()); rev++; return send(200, {}); }
+    if (q.method() === "DELETE") { delete files[f]; return send(200, {}); }
+    return files[f] ? send(200, { sha: String(rev), content: Buffer.from(JSON.stringify(files[f])).toString("base64") }) : send(404, {});
+  });
+  await p.evaluate(() => { SY = { repo: "me/notes", key: "k", dev: "d", base: {}, at: Date.now(), err: "" }; store.set("sync", SY); });
+  // a chapter that already has a recording gives us a real .m4a and map to hand over
+  const slug = fs.readdirSync(dir).find(d => fs.existsSync(path.join(dir, d, "index.json"))), rec = JSON.parse(fs.readFileSync(path.join(dir, slug, "index.json"), "utf8")).chapters[0];
+  await p.evaluate(id => { delete NARRATED[id]; nav(bookHash(BOOKS[chapterById(id).book])); }, rec.id); await p.waitForTimeout(500);
+  const pick = async t => { await p.waitForFunction(t => [...document.querySelectorAll("#sheet .ml")].some(x => x.textContent.startsWith(t)), t); await p.evaluate(t => [...document.querySelectorAll("#sheet [data-mi]")].find(x => x.querySelector(".ml").textContent.startsWith(t)).click(), t); };
+  await p.click("#tocNarr"); await pick("Only"); await pick("Heart"); await p.waitForFunction(() => curHash() === "#audio");
+  const [name, job] = Object.entries(files).find(([k]) => k.startsWith("voice/job-")) || [], jid = name && name.slice(10, -5);
+  const c = job && job.chapters[0];
+  check(job && job.voice === "heart" && c.id === rec.id && c.chunks[0][0] === 0 && c.chunks.at(-1)[1] === c.words && /^[a-z0-9]{6,24}$/.test(jid), "the Mac gets the chapter as lines to speak", job && { v: job.voice, id: c.id, n: c.chunks.length });
+  const st = (o, j) => ({ v: 1, seen: Date.now(), hold: "", voices: [], jobs: { [jid]: { state: "working", title: "T", voice: "heart", n: 1, done: {}, left: 600, ...j } }, ...o });
+  status = st({ voices: undefined }, { frac: .42, ch: rec.id }); await p.evaluate(() => narrPull()); await p.waitForTimeout(200);
+  check(/42%/.test(await p.textContent("#narrOut")) && /10 min left/.test(await p.textContent("#narrOut")) && /awake/.test(await p.textContent("#narrOut")), "progress and time left are shown", (await p.textContent("#narrOut")).slice(0, 200));
+  await p.click('[data-nact="pause"]'); await p.waitForTimeout(400);
+  check((files["voice/control.json"] || {}).paused?.[0] === jid && /Paused/.test(await p.textContent("#narrOut")), "Pause reaches the Mac");
+  await p.click('[data-nact="resume"]'); await p.waitForTimeout(400); check(files["voice/control.json"].paused.length === 0, "Resume too");
+  blobs.aaa = fs.readFileSync(path.join(dir, slug, rec.file)); blobs.bbb = fs.readFileSync(path.join(dir, slug, rec.map));
+  status = st({ voices: undefined }, { state: "done", left: 0, done: { [rec.id]: { a: "aaa", m: "bbb", d: rec.dur, l: "Heart", b: 1 } } });
+  await p.evaluate(() => narrPull()); await p.waitForFunction(id => !!myAudio[id], rec.id, { timeout: 8000 }).catch(() => {});
+  check(await p.evaluate(async id => { const c = await caches.open(AUDIO_CACHE); return !!myAudio[id] && !!await c.match(new URL(myAudio[id].u, location.href).href); }, rec.id), "a finished chapter downloads by itself");
+  await open(p, rec.id); check(await p.evaluate(() => ttsVoiceId() === "studio" && studioFor(cur).l === "Heart"), "and becomes the chapter's voice");
+  await p.evaluate(() => nav("#audio")); await p.waitForTimeout(500);
+  p.evaluate(() => document.querySelector('[data-nact="remove"]').click()); await p.waitForSelector('#sheet [data-act="ok"]'); await p.click('#sheet [data-act="ok"]'); await p.waitForTimeout(500);
+  check(!files[name] && await p.evaluate(id => !!myAudio[id], rec.id), "removing it frees the Mac and keeps what is here");
+  // what was made plays from the cache through the service worker, with no connection
+  await p.context().close();
+  const o = await device({ sw: true }); await o.evaluate(() => navigator.serviceWorker.ready); await o.waitForTimeout(1200); await o.reload(); await o.waitForFunction(() => booted);
+  const ok = await o.evaluate(async ({ id, a, m }) => {
+    const c = await caches.open(AUDIO_CACHE), bin = s => Uint8Array.from(atob(s), x => x.charCodeAt(0));
+    await c.put(new URL("audio/mine/aaa.m4a", location.href).href, new Response(bin(a), { headers: { "Content-Type": "audio/mp4" } })); await c.put(new URL("audio/mine/bbb.json", location.href).href, new Response(bin(m)));
+    delete NARRATED[id]; myAudio[id] = { u: "audio/mine/aaa.m4a", m: "audio/mine/bbb.json", d: 1, l: "Heart" }; nav("#c/" + encodeURIComponent(id)); await new Promise(r => setTimeout(r, 800)); ttsOpen(true);
+    for (let i = 0; i < 60; i++) { await new Promise(r => setTimeout(r, 200)); if ($("ttsAudio").dataset.kind === "studio" && $("ttsAudio").currentTime > 1) return true; } return $("ttsAudio").dataset.kind + " " + ($("toast") || {}).textContent;
+  }, { id: rec.id, a: blobs.aaa.toString("base64"), m: blobs.bbb.toString("base64") });
+  check(ok === true, "it plays from the device", ok);
+  await o.context().close();
+},
 async offline() {
   section("Import");
   const I = await device();
