@@ -47,7 +47,7 @@ PROMPT_FILE = os.path.join(TOOLS, "FORMAT-PROMPT.md")
 TEMPLATE = os.path.join(TOOLS, "importer.html")
 
 H1_RE = re.compile(r"^#(?!#)\s+(.*\S)\s*$")
-FENCE_RE = re.compile(r"^\s*(`{3,}|~{3,})")
+FENCE_RE = re.compile(r"^\s*(`{3,}(?=[^`]*$)|~{3,})")   # ```code``` on one line is not a fence
 MARKER_RES = [
     re.compile(r"^\s*<!--\s*(chapter|part)\s*:\s*(.+?)\s*-->\s*$", re.I),
     re.compile(r"^\s*={3,}\s*(chapter|part)\s*:\s*(.+?)\s*=*\s*$", re.I),
@@ -73,7 +73,7 @@ def prettify(name):
 
 def slugify(title):
     s = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")
-    return s or "untitled"
+    return s[:80].rstrip("-") or "untitled"   # file names are capped at 255 bytes
 
 
 def next_prefix(dirpath):
@@ -150,7 +150,7 @@ def scan(lines):
     for i, ln in enumerate(lines):
         s = ln.strip()
         if fence:
-            if s.startswith(fence):
+            if len(s) >= len(fence) and not s.strip(fence[0]):
                 fence = None
             continue
         m = FENCE_RE.match(ln)
@@ -357,14 +357,10 @@ def api_import(body):
 
 def serve(port, host="127.0.0.1"):
     import http.server
+    from urllib.parse import urlsplit
+    from devserver import ReaderHandler
 
-    class Handler(http.server.SimpleHTTPRequestHandler):
-        def __init__(self, *a, **kw):
-            super().__init__(*a, directory=ROOT, **kw)
-
-        def log_message(self, *a):
-            pass
-
+    class Handler(ReaderHandler):
         def _json(self, obj, status=200):
             data = json.dumps(obj, ensure_ascii=False).encode("utf-8")
             self.send_response(status)
@@ -395,6 +391,10 @@ def serve(port, host="127.0.0.1"):
             return super().do_GET()
 
         def do_POST(self):
+            # this writes files: only our own page may ask, not any site open in the browser
+            origin = self.headers.get("Origin")
+            if origin and urlsplit(origin).netloc != self.headers.get("Host"):
+                return self._json({"error": "cross-site request refused"}, 403)
             try:
                 n = int(self.headers.get("Content-Length") or 0)
                 body = json.loads(self.rfile.read(n).decode("utf-8") or "{}")

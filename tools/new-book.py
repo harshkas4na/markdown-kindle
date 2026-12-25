@@ -30,7 +30,7 @@ LIBRARY = os.path.join(ROOT, "library")
 
 def slugify(title):
     s = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")
-    return s or "untitled"
+    return s[:80].rstrip("-") or "untitled"
 
 
 def next_prefix(dirpath):

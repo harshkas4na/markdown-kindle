@@ -99,7 +99,10 @@ def opf_path(z):
 def resolve(base_dir, href):
     """href relative to the OPF -> path inside the zip, fragment dropped."""
     href = urllib.parse.unquote(href.split("#")[0])
-    return posixpath.normpath(posixpath.join(base_dir, href)).lstrip("./")
+    path = posixpath.normpath(posixpath.join(base_dir, href))
+    while path.startswith(("../", "/")):   # a path can't leave the zip
+        path = path[3:] if path.startswith("../") else path[1:]
+    return path
 
 
 def read_package(z):
@@ -283,12 +286,25 @@ def strip_heading(md, title):
 TOC_PAGE_RE = re.compile(r"^(contents|table of contents|document outline|toc|navigation)$", re.I)
 
 
+# Scrambled *fonts* are normal in DRM-free EPUBs (InDesign does it) and don't matter here.
+FONT_OBFUSCATION = {"http://www.idpf.org/2008/embedding", "http://ns.adobe.com/pdf/enc#RC"}
+
+
 def is_encrypted(z):
+    """True when the text itself is locked, not just the embedded fonts."""
     try:
-        z.getinfo("META-INF/encryption.xml")
-        return True
+        doc = ET.fromstring(z.read("META-INF/encryption.xml"))
     except KeyError:
         return False
+    except ET.ParseError:
+        return True
+    for data in doc.iter():
+        if _tag(data) != "EncryptedData":
+            continue
+        method = next((m.get("Algorithm") for m in data if _tag(m) == "EncryptionMethod"), None)
+        if method not in FONT_OBFUSCATION:
+            return True
+    return False
 
 
 def read_epub(path, min_words=30):
@@ -426,7 +442,7 @@ def scan_once(drop_dir, section, min_words, force, dry_run, build, quiet=False, 
         print(f"\n{name}")
         try:
             result = import_epub(path, section, min_words, dry_run)
-        except (EpubError, imp.ImportError_, zipfile.BadZipFile, ET.ParseError, OSError) as e:
+        except (EpubError, imp.ImportError_, zipfile.BadZipFile, KeyError, ET.ParseError, OSError) as e:
             why = str(e) if isinstance(e, (EpubError, imp.ImportError_)) \
                 else f"unreadable epub: {type(e).__name__}: {e}"
             print(f"  ! skipped — {why}")
@@ -512,8 +528,8 @@ def main():
             try:
                 result = import_epub(p, common["section"], common["min_words"],
                                      common["dry_run"])
-            except (EpubError, imp.ImportError_) as e:
-                sys.exit(f"  ! {e}")
+            except (EpubError, imp.ImportError_, zipfile.BadZipFile, KeyError, ET.ParseError) as e:
+                sys.exit(f"  ! {e if isinstance(e, (EpubError, imp.ImportError_)) else f'unreadable epub: {e}'}")
             print_plan(result)
             if common["dry_run"]:
                 print("  (dry run — nothing written)")
