@@ -28,3 +28,6 @@ __pycache__/
 # Studio narration scratch files (tools/narrate/narrate.py)
 /audio/*/*.tmp.wav
 /tools/narrate/.venv/
+
+# Which private repo the Mac narrator meets the phone in (tools/narrate/agent.py --setup)
+/tools/narrate/agent.json
