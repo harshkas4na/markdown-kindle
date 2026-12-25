@@ -359,6 +359,23 @@ Top-to-bottom map:
   "⬆ Restore backup" imports it — use this before clearing site data or when
   switching devices.
 
+## Articles: save from anywhere, read here
+
+The **Articles** tab is a reading list of its own. A link becomes a clean article: X posts,
+whole threads and long X articles, blogs, newsletters. It has pictures, works offline, and
+everything a chapter can do (Listen, highlights, Ask AI, search). ✓ or a swipe left archives.
+
+- **iPhone:** add *Save to Library* from Files › iCloud Drive › Lifelog Shortcuts, then in the
+  app: Articles › ? › Connect the shortcut. After that, Share › Save to Library in any app.
+  Built by `python3 tools/save-shortcut.py`.
+- **In the app:** ＋ takes a link or a whole text. **Android:** share to the installed app.
+  **Computer:** the bookmark under Articles › ?.
+
+Needs sync (below) for links shared from the phone. X is read through `api.fxtwitter.com`,
+other pages through `r.jina.ai`, pictures through `wsrv.nl` when a site doesn't share them;
+each is told the public link and nothing else. Sites that refuse such services (Medium) are
+left alone: open the page, copy the text, and save that.
+
 ## Discover: free books, one tap
 
 The **Discover** tab searches about 60,000 free books and adds one to the library with

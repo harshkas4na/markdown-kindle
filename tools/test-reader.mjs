@@ -294,6 +294,72 @@ async update() {
   await p.click("#updateBar button"); check(await p.waitForFunction(() => typeof BUILD_ID !== "undefined" && BUILD_ID === "bbbbbbbbbb", null, { timeout: 15000 }).then(() => true, () => false), "tapping it updates");
   await p.context().close();
 },
+async articles() {
+  section("Articles");
+  const files = new Map(), cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" }; let rev = 0, reads = [];
+  const put = (name, text) => files.set(name, { sha: "s" + ++rev, text });
+  const words = (w, n) => Array.from({ length: n }, (_, i) => `${w} sentence number ${i} says something useful.`).join(" ");
+  const who = { name: "Ada_L", screen_name: "ada" }, post = (id, text, x = {}) => ({ type: "status", id, text, url: `https://x.com/ada/status/${id}`, author: who, media: {}, ...x });
+  const X = {
+    "1111111111": { status: post("1111111111", "", { article: { title: "The *big* idea", content: { entityMap: [{ key: "0", value: { type: "LINK", data: { url: "https://a.com/x_(y)" } } }, { key: "1", value: { type: "MEDIA", data: { caption: "A chart", mediaItems: [{ mediaId: "7" }] } } }],
+      blocks: [{ type: "header-one", text: "Part one" }, { type: "unstyled", text: "Read this link and bold 2*3 text", entityRanges: [{ key: 0, offset: 10, length: 4 }], inlineStyleRanges: [{ offset: 19, length: 4, style: "Bold" }] }, { type: "atomic", text: " ", entityRanges: [{ key: 1, offset: 0, length: 1 }] }, { type: "unordered-list-item", text: "one" }, { type: "unordered-list-item", text: "two" }, { type: "unstyled", text: words("Article", 40) }] },
+      media_entities: [{ media_id: "7", media_info: { original_img_url: "https://pbs.twimg.com/media/chart.jpg" } }] } }) },
+    "2222222222": { status: post("2222222222", "How to think:"), thread: [post("2222222222", "How to think:"), post("2222222223", "First, slow_down.\nThen look."), post("2222222224", words("Thread", 30)), { ...post("3", "a stranger's reply"), author: { screen_name: "bob", name: "Bob" } }] },
+  };
+  const device2 = async () => {
+    const p = await device({ viewport: { width: 390, height: 800 } });
+    await p.route("https://api.fxtwitter.com/**", r => { const id = r.request().url().split("/").pop(); reads.push("x" + id); return r.fulfill({ status: X[id] ? 200 : 404, headers: cors, contentType: "application/json", body: JSON.stringify(X[id] || {}) }); });
+    await p.route("https://r.jina.ai/**", r => { const u = r.request().url().slice(18); reads.push(u); return r.fulfill({ headers: cors, contentType: "application/json", body: JSON.stringify({ data: /locked/.test(u) ? { title: "Just a moment...", content: "Checking your browser" } : { title: "Good Systems | Acme Blog", content: `[Home](/) [About](/a)\n\n# Good Systems\n\n${words("Web", 50)}\n\nWe wrote**0 lines**of it.\n\n[![Image 3: pic](https://acme.dev/p.png)](https://acme.dev/p)\n\n[Next post](/n) [Subscribe](/s)`, metadata: { author: "Grace" } } }) }); });
+    await p.route(/^https:\/\/(pbs\.twimg\.com|acme\.dev|wsrv\.nl)\//, r => r.fulfill({ headers: cors, contentType: "image/png", body: fs.readFileSync(path.join(ROOT, "icons/icon-192.png")) }));
+    await p.route("https://api.github.com/**", r => {
+      const q = r.request(), u = new URL(q.url()), f = decodeURIComponent(u.pathname).replace("/repos/me/notes/contents/", ""), send = (c, b) => r.fulfill({ status: c, headers: cors, contentType: "application/json", body: JSON.stringify(b) });
+      if (q.method() === "OPTIONS") return send(200, {});
+      const blob = u.pathname.match(/blobs\/(\w+)$/); if (blob) return send(200, { content: Buffer.from([...files.values()].find(x => x.sha === blob[1]).text).toString("base64") });
+      if (f === "articles") return files.size ? send(200, [...files].filter(([n]) => n.startsWith("articles/")).map(([n, x]) => ({ name: n.slice(9), sha: x.sha }))) : send(404, {});
+      if (q.method() === "GET") return files.has(f) ? send(200, { sha: files.get(f).sha, content: Buffer.from(files.get(f).text).toString("base64") }) : send(404, {});
+      const b = JSON.parse(q.postData()), had = files.get(f);
+      if (q.method() === "DELETE") { files.delete(f); return send(200, {}); }
+      if (had && b.sha !== had.sha) return send(422, {}); put(f, Buffer.from(b.content, "base64").toString()); return send(200, { content: { sha: files.get(f).sha } });
+    });
+    await p.evaluate(() => { SY = { repo: "me/notes", key: "k", dev: "d" + Math.random(), base: {}, at: Date.now(), err: "" }; store.set("sync", SY); });
+    return p;
+  };
+  const p = await device2(), get = (p, id) => p.evaluate(id => { const a = arts.find(a => a.id === id); return a && { ...a, pics: Object.keys(a.pics || {}).length }; }, id);
+  // a link from the phone's share sheet, with tracking bits and words around it
+  put("articles/in-20261225-080000.txt", "Look at this https://x.com/ada/status/1111111111?s=46&t=zz");
+  await p.evaluate(() => artSync());
+  const a = await get(p, "article:x1111111111");
+  check(a && a.title === "The *big* idea" && a.kind === "X article" && /### ?|## Part one/.test(a.md) && a.md.includes("[link](https://a.com/x_%28y%29)") && a.md.includes("**bold**") && a.md.includes("2\\*3") && a.pics === 1, "a shared X article is read whole: headings, links, bold, pictures", a);
+  check(!files.has("articles/in-20261225-080000.txt") && files.has("articles/x1111111111.json") && !/data:image/.test(files.get("articles/x1111111111.json").text), "the link is taken, the article is left for other devices", [...files.keys()]);
+  check(a && new Date(a.at).getHours() === 8, "dated when it was shared, not when it was read");
+  await p.evaluate(() => artAdd("https://twitter.com/ada/status/2222222222")); const t = await get(p, "article:x2222222222");
+  check(t && t.title === "How to think" && t.kind === "thread of 3" && t.md.startsWith("First, slow\\_down.") && !/stranger/.test(t.md), "a thread is one article, only its author", t && [t.title, t.kind, t.md.slice(0, 60)]);
+  await p.evaluate(() => artAdd("https://www.acme.dev/post/?utm_source=x&id=4#top")); const w = await p.evaluate(() => { const a = arts.find(a => a.site === "acme.dev"); return a && { ...a, pics: Object.keys(a.pics).length }; });
+  check(w && w.title === "Good Systems" && w.author === "Grace" && w.url === "https://www.acme.dev/post/?id=4" && w.md.startsWith("Web sentence") && /wrote \*\*0 lines\*\*/.test(w.md) && !/Subscribe|Home/.test(w.md) && w.pics === 1, "a web page loses its menus and tracking, keeps its picture", w && { ...w, md: w.md.slice(0, 80) + "…" + w.md.slice(-120) });
+  const n = reads.length; await p.evaluate(() => artAdd("acme https://acme.dev/post?id=4&utm_medium=mail")); check(await p.evaluate(() => arts.length) === 3 && reads.length === n, "the same page twice is one article");
+  check(/doesn't let readers in/.test(await p.evaluate(() => artAdd("https://locked.com/a").catch(e => e.message))), "a site that refuses is left alone, and says what to do");
+  // the page itself
+  await p.evaluate(() => nav("#b/articles")); await p.waitForTimeout(600);
+  check(await p.evaluate(() => document.querySelectorAll(".acard").length === 3 && /3 to read/.test($("artSub").textContent) && document.querySelector("#bottomNav .on").dataset.tab === "arts"), "they have their own tab");
+  await p.evaluate(() => goHome()); await p.waitForTimeout(600);
+  check(await p.evaluate(() => document.querySelectorAll(".acardh").length === 3 && !document.querySelector('.bookcard[data-book="articles"]')), "and a row in the library, not a book on the shelves");
+  // another one arrives while this one is open
+  await open(p, "article:x2222222222"); const before = await p.evaluate(() => [CHAPTERS[cur].id, document.querySelector(".art-by").textContent]);
+  put("articles/in-20261225-090000.txt", "https://example.org/new"); await p.evaluate(() => artSync());
+  check(await p.evaluate(id => CHAPTERS[cur].id === id && arts.length === 4 && siblingChapter(1) !== cur, before[0]) && /@ada/.test(before[1]), "a new article doesn't disturb the one being read", before);
+  check(await p.evaluate(() => { ttsBuildWords(); return !ttsT.texts.includes("original") && ttsT.texts[0] === "How"; }), "the voice skips the line under the title");
+  // done with it: archive, next
+  const nx = await p.evaluate(() => CHAPTERS[siblingChapter(1)].id); await p.evaluate(() => { goTo(pageCount - 1, false); document.querySelector('[data-ce="done"]').click(); }); await p.waitForTimeout(900);
+  check(await p.evaluate(nx => CHAPTERS[cur].id === nx && artArchived("article:x2222222222"), nx), "Archive goes on to the next one");
+  // the second device
+  const q = await device2(); await p.evaluate(() => syncRun()); await q.evaluate(async () => { await syncRun(); await artSync(); });
+  check(await q.evaluate(() => arts.length === 4 && artArchived("article:x2222222222") && Object.keys(arts.find(a => a.id === "article:x1111111111").pics).length === 1), "the other device has them all, archive and pictures included", await q.evaluate(() => arts.map(a => a.id)));
+  await q.evaluate(() => { confirmSheet = async () => true; return artDelete(arts.find(a => a.id === "article:x1111111111")); }); await p.evaluate(() => nav("#b/articles")); await p.waitForTimeout(900); await p.evaluate(() => artSync());
+  check(await p.evaluate(() => arts.length === 3 && !arts.some(a => a.id === "article:x1111111111")), "deleted on one, gone on both");
+  await q.evaluate(() => { location.hash = "#save=" + encodeURIComponent("https://acme.dev/other"); }); await q.waitForFunction(() => arts.some(a => a.url === "https://acme.dev/other"), null, { timeout: 8000 }).catch(() => {});
+  check(await q.evaluate(() => arts.some(a => a.url === "https://acme.dev/other")), "a link from a bookmark or Android's share is saved at once");
+  await p.context().close(); await q.context().close();
+},
 async discover() {
   section("Discover");
   const p = await device();

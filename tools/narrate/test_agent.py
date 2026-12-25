@@ -88,6 +88,15 @@ g.put("control.json", {"paused": []})
 check(until(lambda: J().get("state") == "done"), "it resumes and finishes", J())
 check(len(made) == 40 - kept, f"only the missing {40 - kept} lines were made", len(made))
 check(5 < a.speed("heart") < 60, f"it measured its own speed: {a.speed('heart')}x real time")
+# links the iPhone shortcut left in iCloud
+agent.SHARED = tempfile.mkdtemp(prefix="narrator-links-")
+sent, call = {}, g.call
+g.call = lambda method, path, body=None, etag=None: sent.__setitem__(path, base64.b64decode(body["content"]).decode()) if method == "PUT" else call(method, path, body, etag)
+for name, t in (("20261225-080000.txt", "https://x.com/a/status/12345"), ("key.txt", "github_pat_secret"), (".20261225-080001.txt.icloud", "x")):
+    with open(os.path.join(agent.SHARED, name), "w") as fh:
+        fh.write(t)
+check(until(lambda: not os.path.exists(os.path.join(agent.SHARED, "20261225-080000.txt")), 10), "a link saved on the phone is forwarded and taken off iCloud")
+check(sent == {"/contents/articles/in-20261225-080000.txt": "https://x.com/a/status/12345"}, "and nothing else is, least of all the key", list(sent))
 g.remove("job-aaaaaa.json")
 check(until(lambda: "aaaaaa" not in g.status["jobs"] and len(g.mac) == 1, 10), "a removed book lets go of its audio", g.mac)
 print("all ok" if not fails else f"{fails} failed")

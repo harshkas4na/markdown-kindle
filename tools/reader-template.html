@@ -391,6 +391,22 @@ html[data-theme="dark"] .hc-p,html[data-theme="black"] .hc-p{background:#b35f88;
 .goalhero .gbtn{background:var(--fg); color:var(--bg); border-radius:999px; padding:11px 22px;
   font-size:13px; font-weight:650; min-height:44px;}
 
+/* ---------- articles ---------- */
+.acard{display:flex; gap:12px; align-items:stretch; background:var(--card); border:1px solid var(--card-line); border-radius:15px; padding:13px 6px 13px 15px; margin-bottom:10px;}
+.acard .aopen{flex:1; min-width:0; text-align:left; display:block;}
+.acard small,.acardh small{display:block; font-size:11.5px; color:var(--accent); font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+.acard b{display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; font:650 16px/1.32 var(--read-font); margin:4px 0 6px; overflow-wrap:anywhere;}
+.acard span,.acardh span{font-size:12px; color:var(--muted); font-variant-numeric:tabular-nums;}
+.acard>img{width:74px; height:74px; border-radius:10px; object-fit:cover; flex-shrink:0; align-self:center; cursor:pointer;}
+.aacts{display:flex; flex-direction:column; justify-content:space-between; margin:-7px 0;} .aacts button{width:44px; height:44px; color:var(--muted); font-size:17px; border-radius:12px;} .aacts button:active{background:var(--code-bg);}
+.abar{display:block; height:3px; border-radius:2px; background:var(--code-bg); margin-top:8px; overflow:hidden;} .abar i{display:block; height:100%; background:var(--accent);}
+.acard .spin{display:inline-block; width:11px; height:11px; border-radius:50%; border:2px solid var(--card-line); border-top-color:var(--accent); animation:offspin .7s linear infinite; margin-right:7px; vertical-align:-1px;}
+.acardh{align-self:stretch; justify-content:flex-start; flex:0 0 212px; scroll-snap-align:start; text-align:left; background:var(--card); border:1px solid var(--card-line); border-radius:15px; padding:12px 13px; display:flex; flex-direction:column;}
+.acardh img{width:calc(100% + 26px); margin:-12px -13px 10px; height:92px; object-fit:cover; border-radius:14px 14px 0 0;}
+.acardh b{display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; font:650 15px/1.32 var(--read-font); margin:4px 0 8px; overflow-wrap:anywhere;} .acardh span{margin-top:auto;}
+.section-h .seeall{margin-left:auto; color:var(--accent); font-size:12.5px; font-weight:600; letter-spacing:0; text-transform:none; min-height:44px; margin-block:-14px;}
+.md .art-by{font:13px/1.5 var(--ui-font); color:var(--muted); text-align:left; margin:-.6em 0 1.6em;}
+
 /* ---------- discover and audiobooks ---------- */
 .fbook{display:flex; align-items:center; gap:12px; background:var(--card); border:1px solid var(--card-line); border-radius:13px; padding:10px 12px; margin-bottom:8px;}
 .fcover{width:40px; aspect-ratio:2/3; border-radius:5px; flex-shrink:0; display:grid; place-items:center; color:#fff; font:700 17px var(--read-font);}
@@ -859,7 +875,7 @@ input[type=range]{flex:1; accent-color:var(--accent); height:32px; margin:0;}
 <nav id="bottomNav" class="bottomnav hidden" aria-label="Primary">
   <button data-tab="lib" aria-label="Library"><svg class="ic" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v18H6.5A2.5 2.5 0 0 1 4 18.5z"/><path d="M4 17.5h16M8 7h8M8 11h6"/></svg><span>Library</span></button>
   <button data-tab="find" aria-label="Discover free books"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg><span>Discover</span></button>
-  <button data-tab="search" aria-label="Search"><svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><span>Search</span></button>
+  <button data-tab="arts" aria-label="Articles"><svg class="ic" viewBox="0 0 24 24"><rect x="4" y="3.5" width="16" height="17" rx="2.5"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span>Articles</span></button>
   <button data-tab="notebook" aria-label="Notebook"><svg class="ic" viewBox="0 0 24 24"><path d="M6 4h12a2 2 0 0 1 2 2v14l-4-2.5L12 20l-4-2.5L4 20V6a2 2 0 0 1 2-2Z"/><path d="M8 8h8M8 12h5"/></svg><span>Notebook</span></button>
   <button data-tab="stats" aria-label="Reading stats"><svg class="ic" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Stats</span></button>
 </nav>
@@ -1429,7 +1445,7 @@ function parseShare(h){
   share=null;
   if(h.startsWith("#s/c/")){const id=h.slice(5);if(chapterById(id))share={type:"chapter",id};}
   else if(h.startsWith("#s/bc/")){const c=chapterById(h.slice(6));if(c)share={type:"book",id:c.book};}
-  else if(h.startsWith("#s/b/")){const id=h.slice(5);if(BOOKS[id])share={type:"book",id};}
+  else if(h.startsWith("#s/b/")){const id=h.slice(5);if(BOOKS[id]&&!BOOKS[id].articles)share={type:"book",id};}
 }
 /* the decoded hash; a mangled link ("%" cut in half by a chat app) is used as it is */
 function curHash(){try{return decodeURIComponent(location.hash);}catch(e){return location.hash;}}
@@ -1533,8 +1549,10 @@ function routeNow(h){
   }
   if(h.startsWith("#b/")||h.startsWith("#s/b/")){
     const b=BOOKS[h.startsWith("#s/")?h.slice(5):h.slice(3)];
+    if(b&&b.articles){navTab="arts";showView("toc");renderArticles();window.scrollTo(0,0);return;}
     if(b){navTab="lib";showView("toc");renderToc(b);window.scrollTo(0,0);return;}
   }
+  if(h.startsWith("#save=")&&!share){const t=h.slice(6);setTimeout(()=>{navReplace("#b/"+ART_BOOK);setTimeout(()=>artSaveUi(t),400);},0);return;}
   if(h==="#find"&&!share){navTab="find";showView("toc");renderFindPage();window.scrollTo(0,0);return;}
   if(h==="#audio"&&!share){navTab="lib";showView("toc");renderNarrPage();window.scrollTo(0,0);return;}
   if(h==="#search"&&!share){navTab="search";showView("toc");renderSearchPage();window.scrollTo(0,0);return;}
@@ -1667,7 +1685,7 @@ async function boot(){
   route();
   registerServiceWorker();
   intakeSharedFiles();
-  syncRun();
+  syncRun();artSync();
 }
 /* ---- archive / remove books ----
    Archiving on this device just hides a book (ui.archived); it stays in the
@@ -1818,7 +1836,7 @@ function bookCardHtml(b){
 }
 function inProgressBooks(){
   // books started but not finished, most recently read first
-  return Object.values(BOOKS).filter(b=>{const p=bookPct(b);return p>0&&p<.95;})
+  return Object.values(BOOKS).filter(b=>{const p=bookPct(b);return !b.articles&&p>0&&p<.95;})
     .sort((a,b)=>((lastByBook[b.id]||{}).t||0)-((lastByBook[a.id]||{}).t||0));
 }
 const IS_IOS=(/iP(hone|ad|od)/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1))&&!window.MSStream;
@@ -1837,7 +1855,7 @@ function renderHome(){
   // books removed from the repo through the reader stay hidden until the
   // rebuilt site no longer has them
   if(ui.removed){let dirty=false;Object.keys(ui.removed).forEach(id=>{if(!BOOKS[id]){delete ui.removed[id];dirty=true;}});if(dirty)store.set("ui",ui);}
-  const all=Object.values(BOOKS).filter(b=>!isGone(b.id));
+  const all=Object.values(BOOKS).filter(b=>!b.articles&&!isGone(b.id));
   const nArch=all.filter(b=>isArchived(b.id)).length;
   const live=all.filter(b=>!isArchived(b.id));
   const nBooks=live.length;
@@ -1867,17 +1885,20 @@ function renderHome(){
   // the book you were in comes first: one tap to read, one tap to listen
   if(last&&(filter==="all"||filter==="reading")){
     const c=chapterById(last.id);
-    if(c&&!isArchived(c.book)&&!isGone(c.book)){const b=BOOKS[c.book],bp=bookPct(b),cp=chPct(c.id);
+    if(c&&!isArchived(c.book)&&!isGone(c.book)&&!(c.art&&artArchived(c.id))){const b=BOOKS[c.book],bp=bookPct(b),cp=chPct(c.id);
       const mins=Math.max(1,Math.round(c.words*(1-cp)/230));
       h+=`<div class="continue-wrap"><button class="continue" data-ch="${esc(c.id)}" aria-label="Continue reading ${esc(c.title)}">
         <div class="cc-cover" style="${coverStyle(b.title)}"><span>${esc((b.title.match(/[A-Za-z0-9]/)||["B"])[0].toUpperCase())}</span></div>
         <div class="cc-main"><span class="lbl">Continue reading</span>
           <div class="t">${esc(c.title)}</div>
-          <div class="p">${esc(b.title)} · ${Math.round(bp*100)}% of book · ${mins} min left in chapter</div>
-          <div class="cc-bar"><i style="width:${Math.round(bp*100)}%"></i></div></div>
+          <div class="p">${c.art?`${esc(artFrom(c.art))} · ${mins} min left`:`${esc(b.title)} · ${Math.round(bp*100)}% of book · ${mins} min left in chapter`}</div>
+          <div class="cc-bar"><i style="width:${Math.round((c.art?cp:bp)*100)}%"></i></div></div>
         <span class="cc-go">Resume</span></button>
         <button class="cc-listen" data-listen="${esc(c.id)}" title="Listen from here${studioFor(CHAPTERS.indexOf(c))?" — studio audiobook":""}" aria-label="Listen from here">🎧</button></div>`;}
   }
+  const unread=filter==="all"?artOrder().filter(a=>!artArchived(a.id)&&chPct(a.id)<.95):[];
+  if(unread.length)h+=`<div class="section-h">Articles <span class="cnt">${unread.length} to read</span><button class="seeall" data-arts="1">See all →</button></div>
+    <div class="shelf row">${unread.slice(0,8).map(a=>{const th=artThumb(a);return `<button class="acardh" data-ch="${esc(a.id)}">${th?`<img src="${esc(th)}" alt="">`:""}<small>${esc(artFrom(a))}</small><b>${esc(a.title)}</b><span>${artMins(a.words)} min${chPct(a.id)>.02?` · ${Math.round(chPct(a.id)*100)}%`:""}</span></button>`;}).join("")}</div>`;
   // one highlight a day, so what was worth marking is seen again
   const pool=filter==="all"&&ui.dailyHidden!==todayKey()?Object.keys(highlights).flatMap(ch=>{const c=chapterById(ch);
     return c&&!isGone(c.book)&&!isArchived(c.book)?highlights[ch].map((hl,i)=>({ch,i,hl,c})).filter(x=>x.hl.text.length>40):[];}):[];
@@ -1899,7 +1920,7 @@ function renderHome(){
   }
   let shown=0;
   LIB.forEach(s=>{
-    const books=s.books.filter(pass);
+    const books=s===ART_SECTION?[]:s.books.filter(pass);
     if(!books.length)return;
     shown+=books.length;
     h+=`<div class="section-h">${esc(s.title)} <span class="cnt">${books.length}</span></div><div class="shelf">`;
@@ -1915,6 +1936,7 @@ function renderHome(){
   if(IS_MOBILE&&IMPORT_OK&&!ui.hideImportTip)
     h+=`<div class="hint"><span>📥</span><span><b>Import from this phone:</b> Import a book → pick an <b>.epub</b> from Files. It is converted here and kept on this device only.</span><button id="hideImportTip" title="Dismiss">✕</button></div>`;
   h+=`<div class="tools-row">
+    <button id="btnSaveLink" title="Save an article, a thread or any page to read later">＋ Save an article</button>
     <button id="btnFind" title="Search 60,000 free books and add them with one tap">🧭 Discover free books</button>
     <button id="btnAudio" title="Have your Mac read a book aloud, and listen here">🎙 Audiobooks</button>
     <button id="btnImportBook" title="Add an .epub / .md / .txt from this device — it is converted here, in the browser, and stored on this device only">📥 Import a book</button>
@@ -1946,6 +1968,7 @@ function renderHome(){
   }));
   $("homeTheme").addEventListener("click",()=>{cycleTheme();});
   $("homeQk").addEventListener("click",qkOpen);
+  home.querySelectorAll("[data-arts]").forEach(el=>el.addEventListener("click",()=>nav("#b/"+ART_BOOK)));
   $("homeStats").addEventListener("click",()=>nav("#stats"));
   if($("homeLink"))$("homeLink").addEventListener("click",()=>copyShare("",$("homeLink")));
   if($("btnVocab"))$("btnVocab").addEventListener("click",()=>{notebookTab="words";nav("#n");});
@@ -1958,6 +1981,7 @@ function renderHome(){
     $("importFile").click();});
   $("btnHelp").addEventListener("click",toggleHelp);
   $("btnPaste").addEventListener("click",pasteBook);
+  $("btnSaveLink").addEventListener("click",()=>artSaveUi());
   $("btnFind").addEventListener("click",()=>nav("#find"));
   $("btnAudio").addEventListener("click",()=>nav("#audio"));
   $("btnSync").addEventListener("click",syncSetup);
@@ -2560,6 +2584,10 @@ function siblingChapter(offset){
   // next/prev chapter within the current book only; null at the edges
   if(share&&share.type==="chapter")return null; // a shared chapter has no siblings
   const c=CHAPTERS[cur],b=bookOf(c);
+  if(b.articles){ // the reading list and the archive are two lists; listening skips what has been read
+    const list=b.chapters.filter(i=>artArchived(CHAPTERS[i].id)===artArchived(c.id)&&(i===cur||!ttsActive||offset<0||chPct(CHAPTERS[i].id)<.95)),p=list.indexOf(cur)+offset;
+    return p>=0&&p<list.length?list[p]:null;
+  }
   const pos=b.chapters.indexOf(cur)+offset;
   return (pos>=0&&pos<b.chapters.length)?b.chapters[pos]:null;
 }
@@ -2578,6 +2606,11 @@ function podcastMenu(b){
 function chapterEndCard(i){
   const c=CHAPTERS[i],b=bookOf(c);
   if(share&&share.type==="chapter")return "";
+  if(b.articles){
+    const k=siblingChapter(1),n=k===null?null:CHAPTERS[k];
+    return `<div class="ch-end"><div class="ce-row"><button data-ce="done">${artArchived(c.id)?"↩ Back to reading list":"✓ Archive"}</button><button data-ce="book">All articles</button></div>
+      ${n?`<button class="ce-next" data-ce="next" style="margin-top:12px"><span class="ce-up">Up next · ${artMins(n.words)} min</span><span class="ce-t">${esc(n.title)}</span><span class="ce-go">→</span></button>`:""}</div>`;
+  }
   const pos=b.chapters.indexOf(i),nx=pos>=0&&pos<b.chapters.length-1?CHAPTERS[b.chapters[pos+1]]:null;
   if(nx){
     const mins=Math.max(1,Math.round(nx.words/230));
@@ -2604,7 +2637,7 @@ function renderChapter(i,fromEnd){
     if(!$("aiPanel").classList.contains("hidden")){paintAiHead();aiRender();}
   }
   if(!htmlCache[c.id])htmlCache[c.id]=mdToHtml(c.md);
-  content.style.transition="none";content.innerHTML=htmlCache[c.id]+chapterEndCard(i);
+  content.style.transition="none";content.innerHTML=(c.art?htmlCache[c.id].replace("</h1>",()=>"</h1>"+artByline(c)):htmlCache[c.id])+chapterEndCard(i);
   ttsWordsFor=-1; // word spans (if any) were just destroyed with the old DOM
   content.querySelectorAll("a[data-int]").forEach(a=>a.addEventListener("click",e=>{
     e.preventDefault();
@@ -2636,7 +2669,7 @@ function renderChapter(i,fromEnd){
   const soloCh=!!(share&&share.type==="chapter");
   $("btnQk").classList.toggle("hidden",!!share);
   $("btnHome").classList.toggle("hidden",!!share);
-  $("btnShare").classList.toggle("hidden",!!b.local);
+  $("btnShare").classList.toggle("hidden",!!b.local||!!b.articles);
   $("btnToc").style.visibility=soloCh?"hidden":"";
   $("btnPrevCh").style.visibility=$("btnNextCh").style.visibility=soloCh?"hidden":"";
   const saved=progress[c.id],resuming=!!last&&last.id===c.id;
@@ -3540,7 +3573,7 @@ function ttsTokenize(root, wrap){
   while(n=walker.nextNode()){
     if(!n.nodeValue.trim())continue;
     const pe=n.parentElement;
-    if(pe&&pe.closest("pre,figcaption,.imgcap,sup.fn,.ch-end"))continue; // don't read code / captions / footnote marks / the end card
+    if(pe&&pe.closest("pre,figcaption,.imgcap,sup.fn,.ch-end,.art-by"))continue; // don't read code / captions / footnote marks / the end card
     if(S.ttsSkipHead&&!ttsUsesStudio()&&pe&&pe.closest("h1,h2,h3,h4,h5,h6,table"))continue; // studio audio was made with headings in, so its word numbering keeps them
     nodes.push(n);
   }
@@ -4931,7 +4964,7 @@ function markChapterFinished(){
 function countRead(c,frac){
   const k=todayKey(),b=bookOf(c);
   stats.days[k]=(stats.days[k]||0)+Math.round(frac*c.words);
-  if(b&&!stats.finished[b.id]&&bookPct(b)>=.95)stats.finished[b.id]=k;
+  if(b&&!b.articles&&!stats.finished[b.id]&&bookPct(b)>=.95)stats.finished[b.id]=k;
   store.set("stats",stats);
 }
 function todayKey(){
@@ -5124,7 +5157,7 @@ $("bottomNav").addEventListener("click",e=>{
   const t=b.dataset.tab;
   if(t==="lib")goHome();
   else if(t==="find")nav("#find");
-  else if(t==="search")nav("#search");
+  else if(t==="arts")nav("#b/"+ART_BOOK);
   else if(t==="notebook")nav("#n");
   else if(t==="stats")nav("#stats");
 });
@@ -5136,6 +5169,7 @@ function openReaderMenu(){
     {icon:"⚑",label:bookmarkHere()?"Remove bookmark":"Bookmark this page",fn:toggleBookmark},
     {icon:"🔊",label:"Listen",sub:"Read this chapter aloud",fn:()=>$("btnListen").click()},
     {icon:"✦",label:"Ask AI",sub:"About this chapter or a selection",fn:()=>$("btnAsk").click()},
+    ...((CHAPTERS[cur]||{}).art&&CHAPTERS[cur].art.url?[{icon:"↗",label:"Open the original",sub:hostOf(CHAPTERS[cur].art.url),fn:()=>window.open(CHAPTERS[cur].art.url,"_blank","noopener")}]:[]),
     {icon:"⤴",label:"Share this chapter",fn:()=>$("btnShare").click()},
     {icon:"◑",label:"Change theme",fn:cycleTheme},
     {icon:"Aa",label:"Display settings",sub:"Type, spacing, margins, page turn",fn:showPanel}
@@ -5419,7 +5453,11 @@ $("pageArea").addEventListener("click",e=>{
   const ce=e.target.closest("[data-ce]");
   if(ce){
     const a=ce.dataset.ce;
-    if(a==="next"){if(!chapterGo(1))toContents();}
+    if(a==="done"){ // archive this one and go on to the next
+      const c=CHAPTERS[cur],k=artArchived(c.id)?null:siblingChapter(1),n=k===null?null:CHAPTERS[k].id;
+      markChapterFinished();artArchive(c.id,!artArchived(c.id)).then(()=>{n?navReplace(chHash(n)):goUp("#b/"+ART_BOOK);});
+    }
+    else if(a==="next"){if(!chapterGo(1))toContents();}
     else{markChapterFinished();if(a==="book")goUp(bookHash(bookOf(CHAPTERS[cur])));else goHome();}
     return;
   }
@@ -6071,7 +6109,7 @@ async function syncSetup(){
   const repo=q.value.replace(/^https?:\/\/github\.com\//,"").replace(/(\.git)?\/*$/,"");
   if(!/^[\w.-]+\/[\w.-]+$/.test(repo)){toast("That isn't an owner/repo name");return;}
   const k=await sheet({title:"Sync my devices · 2 of 2",multiline:false,placeholder:"github_pat_…",ok:"Connect",
-    hint:`A <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">fine-grained token</a> for <b>${esc(repo)}</b> only, with <b>Contents: read and write</b>. It is kept on this device and is not part of backups. Do these two steps once on each device.`});
+    hint:`A <a href="https://github.com/settings/personal-access-tokens/new?name=Library&description=Reading+app&expires_in=366&contents=write" target="_blank" rel="noopener">fine-grained token</a> for <b>${esc(repo)}</b> only, with <b>Contents: read and write</b>. It is kept on this device and is not part of backups. Do these two steps once on each device.`});
   if(!k||!k.value)return;
   try{
     const info=await gh("GET","/repos/"+repo,null,k.value);
@@ -6079,7 +6117,7 @@ async function syncSetup(){
   }catch(e){toast("Couldn't open that repo: "+e.message,null,null,8000);return;}
   SY={repo,key:k.value,dev:SY.dev||Math.random().toString(36).slice(2,8),base:{},at:0,err:""};
   store.set("sync",SY);paintSync();
-  await syncRun(true);
+  await syncRun(true);artSync();
 }
 
 /* ================= reading time =================
@@ -6168,10 +6206,12 @@ const idbDelete=id=>idbReq("readwrite",s=>s.delete(id));
 let localBooks=[]; // records as stored: {id,title,author,lang,cover,added,source,chapters:[{title,md,part}]}
 async function loadLocalBooks(){
   if(!("indexedDB" in window))return;
-  localBooks=(await idbAll()).sort((a,b)=>(b.added||0)-(a.added||0));
+  const all=await idbAll(),was=cur>=0&&CHAPTERS[cur]?CHAPTERS[cur].id:null;
+  localBooks=all.filter(r=>!r.article).sort((a,b)=>(b.added||0)-(a.added||0));
+  arts=all.filter(r=>r.article);
   // strip whatever was mounted before
   for(let i=CHAPTERS.length-1;i>=0;i--)if(CHAPTERS[i].local)CHAPTERS.splice(i,1);
-  const li=LIB.indexOf(LOCAL_SECTION);if(li>=0)LIB.splice(li,1);
+  [LOCAL_SECTION,ART_SECTION].forEach(s=>{const li=LIB.indexOf(s);if(li>=0)LIB.splice(li,1);});
   LOCAL_SECTION.books=[];
   localBooks.forEach(rec=>{
     const idxs=[];
@@ -6184,7 +6224,11 @@ async function loadLocalBooks(){
       cover:rec.cover||"",lang:rec.lang||"",local:true,chapters:idxs});
   });
   if(LOCAL_SECTION.books.length)LIB.unshift(LOCAL_SECTION);
+  mountArticles();
   indexLibrary();
+  // chapters on this device have moved in the list: the one being read is still the one being read
+  const now=was?chapterIndex(was):-1;
+  if(now>=0&&now!==cur){if(ttsWordsFor===cur)ttsWordsFor=now;if(kSave&&kSave.ch===cur)kSave.ch=now;cur=now;}
 }
 async function deleteLocalBook(id){
   await idbDelete(id);
@@ -7157,7 +7201,7 @@ async function narrAsk(b){
   if(from>0)sets.push(["From where I am",b.chapters.slice(from).filter(i=>!has(i))]);
   sets.push([r?"Only the chapter I'm on":"Only the first chapter",[b.chapters[Math.max(0,from)]]]);
   const about=l=>`${l.length} chapter${l.length===1?"":"s"} · ${sayDur(words(l)/150*60)} of listening`;
-  const list=await new Promise(res=>{actionMenu(`Audiobook of “${b.title}”`,sets.filter(x=>x[1].length).map(([label,l])=>({icon:"🎙",label,sub:about(l),fn:()=>res(l)})));});
+  const list=b.chapters.length===1?b.chapters:await new Promise(res=>{actionMenu(`Audiobook of “${b.title}”`,sets.filter(x=>x[1].length).map(([label,l])=>({icon:"🎙",label,sub:about(l),fn:()=>res(l)})));});
   const vs=NS&&NS.voices||NARR_VOICES;
   const voice=await new Promise(res=>{actionMenu("Who reads it?",vs.map(v=>({icon:"🗣",label:v.label,sub:`${v.about} · ready in ${sayDur(words(list)/150*60/v.speed)}`,fn:()=>res(v.id)})));});
   toast("Sending to your Mac…",null,null,20000);
@@ -7229,6 +7273,373 @@ setInterval(()=>{
   const open=curHash()==="#audio",busy=Object.keys(NJ).some(id=>!NJ[id].told);
   if(open?Date.now()-nsAt>7500:busy&&Date.now()-nsAt>90000)narrPull();
 },2000);
+
+/* ================= articles: saved from anywhere, read here =================
+   A link saved from any app becomes a clean article in its own section. They are
+   the chapters of one virtual book ("articles"), so everything a chapter can do —
+   listen, highlight, ask, search, sync — works on them, and listening goes on
+   from one article to the next.
+
+   Links come in through the "Save to Library" iPhone shortcut (it leaves
+   articles/in-*.txt in the private sync repo), ＋ Save a link, a paste, a share on
+   Android, or #save=<link>. Whichever device is open first reads the page and
+   leaves articles/<id>.json for the others.
+     X:    api.fxtwitter.com gives posts, whole threads and long articles as data
+     web:  r.jina.ai turns a page into markdown
+     sites that refuse such services (Medium…) are left alone: open the page, copy
+     its text and save that
+   Both services are told the public link and nothing else. */
+const ART_BOOK="articles", ART_SECTION={id:ART_BOOK,title:"Articles",books:[]};
+let arts=[];                      // {id:"article:x…"|"article:w…", article:true, url, title, author, site, kind, at, md, words, img, pics:{url:data}, sha?}
+const artBusy=new Map();          // id -> {url, msg}: being read right now
+let artFilter="all", artMax=40, artSyncing=false, artLooked=0;
+const X_POST=/^https?:\/\/(?:www\.|mobile\.|m\.)?(?:x|twitter|fxtwitter|vxtwitter|fixupx)\.com\/(?:i\/(?:web\/)?|[A-Za-z0-9_]{1,15}\/)(?:status|article)\/(\d{5,25})/i;
+const artArchived=id=>!!(ui.archived&&ui.archived[id]);
+const artMins=w=>Math.max(1,Math.round(w/230));
+const hostOf=u=>{try{return new URL(u).hostname.replace(/^www\./,"");}catch(e){return "";}};
+function firstUrl(t){const m=String(t||"").match(/https?:\/\/[^\s<>"'“”]+/i);return m?m[0].replace(/[.,;:!?)\]]+$/,""):"";}
+/* the address without the tracking bits, so the same page saved twice is one article */
+function cleanUrl(u){
+  const x=new URL(u);
+  [...x.searchParams.keys()].forEach(k=>{if(/^(utm_.*|fbclid|gclid|mc_[ce]id|igshid|ref|ref_src|ref_url|src|s|si|share|r|triedRedirect|publication_id|post_id|isFreemail|token)$/i.test(k)&&!(k==="s"&&/[?&]s=.{12}/.test(u)))x.searchParams.delete(k);});
+  if(!/^#!|^#\//.test(x.hash))x.hash="";
+  return x.href;
+}
+const artIdOf=url=>{const m=url.match(X_POST);return "article:"+(m?"x"+m[1]:"w"+kHash(url.replace(/^https?:\/\/(www\.)?/,"").replace(/\/(?=[?#]|$)/,"")).slice(0,12));};
+const mdPlain=t=>String(t||"").split(/(https?:\/\/\S+)/).map((p,i)=>i%2?p:p.replace(/([\\`*_[\]])/g,"\\$1").replace(/^(\s*)([#>|+]|\d+(?=[.)]\s))/gm,"$1\\$2")).join("")
+  .replace(/\\(\d)/g,"$1").replace(/\n{2,}/g,"\u0004").replace(/\n/g,"  \n").replace(/\u0004/g,"\n\n");
+const mdCap=t=>String(t||"").replace(/[\[\]"\n]+/g," ").trim();
+
+/* ---- X ---- */
+function xMedia(m,url){
+  return ((m&&m.all)||[]).map(x=>x.type==="photo"?`![${mdCap(x.altText)}](${x.url.replace(/\?name=\w+$/,"?name=large")})`
+    :(x.thumbnail_url?`![Video](${x.thumbnail_url})\n\n`:"")+`[▶ Watch the ${x.type==="gif"?"clip":"video"} on X](${url})`).join("\n\n");
+}
+function xPost(s){
+  let t=mdPlain(s.text);
+  const q=s.quote;
+  if(q)t+=`\n\n> **${mdPlain((q.author||{}).name||"Quoted post")}** @${(q.author||{}).screen_name||""}\n>\n> ${mdPlain(q.article?q.article.title:q.text).replace(/\n/g,"\n> ")}\n>\n> [Open on X](${q.url})`;
+  const m=xMedia(s.media,s.url);
+  return (t+(m?"\n\n"+m:"")).trim();
+}
+/* an X article: blocks of text with ranges of bold, italics and links over them */
+function xArticle(a,url){
+  const c=a.content||{},ents=new Map((Array.isArray(c.entityMap)?c.entityMap:Object.entries(c.entityMap||{}).map(([key,value])=>({key,value}))).map(e=>[String(e.key),e.value]));
+  const media=new Map((a.media_entities||[]).concat(a.cover_media||[]).map(m=>[String(m.media_id),m.media_info||{}]));
+  const line=b=>{
+    const t=b.text||"",cut=new Set([0,t.length]),on=[];
+    (b.inlineStyleRanges||[]).forEach(r=>on.push([r.offset,r.offset+r.length,String(r.style).toLowerCase()]));
+    (b.entityRanges||[]).forEach(r=>{const e=ents.get(String(r.key));if(e&&e.type==="LINK"&&/^https?:/.test((e.data||{}).url||""))on.push([r.offset,r.offset+r.length,"link",e.data.url]);});
+    on.forEach(r=>{cut.add(Math.min(t.length,r[0]));cut.add(Math.min(t.length,r[1]));});
+    const at=[...cut].sort((x,y)=>x-y);let out="";
+    for(let i=0;i+1<at.length;i++){
+      const has=k=>on.find(r=>r[2]===k&&r[0]<=at[i]&&r[1]>=at[i+1]),raw=t.slice(at[i],at[i+1]),core=raw.trim();
+      if(!core){out+=raw;continue;}
+      let s=has("code")?"`"+core.replace(/`/g,"'")+"`":mdPlain(core);
+      if(has("italic"))s="*"+s+"*";if(has("bold"))s="**"+s+"**";if(has("strikethrough"))s="~~"+s+"~~";
+      const l=has("link");if(l)s=`[${s}](${l[3].replace(/[()\s]/g,c=>"%"+c.charCodeAt(0).toString(16))})`;   // (encodeURIComponent leaves brackets alone)
+      out+=raw.match(/^\s*/)[0]+s+raw.match(/\s*$/)[0];
+    }
+    return out.trim();
+  };
+  const HEAD={"header-one":"## ","header-two":"### ","header-three":"#### ",blockquote:"> ","unordered-list-item":"- ","ordered-list-item":"1. "},out=[];
+  for(const b of c.blocks||[]){
+    if(b.type==="atomic"){
+      for(const r of b.entityRanges||[]){
+        const e=ents.get(String(r.key));if(!e)continue;const d=e.data||{};
+        if(e.type==="MEDIA")(d.mediaItems||[]).forEach(m=>{const i=media.get(String(m.mediaId))||{},u=i.original_img_url||(i.preview_image||{}).original_img_url;
+          if(u)out.push(`![${mdCap(d.caption)}](${u}${d.caption?` "${mdCap(d.caption)}"`:""})`);
+          if(/video/i.test(i.__typename||""))out.push(`[▶ Watch the video on X](${url})`);});
+        else if(e.type==="MARKDOWN"&&d.markdown)out.push(d.markdown);
+        else if(e.type==="DIVIDER")out.push("---");
+        else if(e.type==="TWEET"&&d.tweetId)out.push(`[A post on X](https://x.com/i/status/${d.tweetId})`);
+        else if(/^https?:/.test(d.url||""))out.push(`<${d.url}>`);
+      }
+      continue;
+    }
+    if(b.type==="code-block"){out.push("```\n"+b.text+"\n```");continue;}
+    const t=line(b);if(t)out.push((HEAD[b.type]||"")+(b.type==="blockquote"?t.replace(/\n/g,"\n> "):t));
+  }
+  return out.join("\n\n");
+}
+async function readX(url,say){
+  const j=await fetchOk("https://api.fxtwitter.com/2/thread/"+url.match(X_POST)[1],"json"),s=j.status;
+  if(!s||!s.author)throw new Error("this post is gone or private");
+  const who={author:s.author.name,site:"@"+s.author.screen_name,url:s.url};
+  const art=s.article||(s.quote&&s.quote.article&&s.text.replace(/https?:\S+/g,"").trim().length<400&&s.quote.article);
+  if(art&&art.content){
+    const from=art===s.article?s:s.quote,cover=art.cover_media&&(art.cover_media.media_info||{}).original_img_url;
+    return {title:art.title||"Article",author:from.author.name,site:"@"+from.author.screen_name,url:from.url,kind:"X article",img:cover||"",md:(cover?`![](${cover})\n\n`:"")+xArticle(art,from.url)};
+  }
+  const own=(j.thread||[s]).filter(x=>x&&x.author&&x.author.screen_name===s.author.screen_name),posts=own.length?own:[s];
+  const first=(posts[0].text||"").replace(/https?:\S+/g,"").trim().split("\n").find(l=>l.trim())||"";
+  const title=(first.length>90?first.slice(0,90).replace(/\s+\S*$/,"")+"…":first).replace(/^\d+[/.)]\s*/,"").replace(/:$/,"")||`Post by ${s.author.name}`;
+  // a short post around a link is really about the page behind it
+  if(posts.length===1&&!s.quote){
+    const link=(s.text.match(/https?:\/\/[^\s]+/g)||[]).find(u=>!/\/\/(www\.)?(x|twitter|t)\.com?\b|\/\/t\.co\//.test(u)&&!/\.(jpg|png|mp4)$/.test(u));
+    if(link&&s.text.replace(/https?:\S+/g,"").trim().length<400){
+      try{say("Following the link…");const w=await readWeb(cleanUrl(link));
+        w.md=`> [!NOTE] ${mdPlain(s.author.name)} on X\n> ${mdPlain(s.text.replace(link,"").trim()).replace(/\n/g,"\n> ")}\n\n${w.md}`;return Object.assign(w,{url:link});}
+      catch(e){}  // keep the post itself, then
+    }
+  }
+  const img=((posts.find(p=>p.media&&p.media.photos&&p.media.photos.length)||{media:{photos:[]}}).media.photos[0]||{}).url||"";
+  return Object.assign(who,{title,kind:posts.length>1?`thread of ${posts.length}`:"post",img,md:posts.map(xPost).filter((t,i)=>i||posts.length===1||mdPlain(first).trim()!==t).join("\n\n")});
+}
+
+/* ---- the web ---- */
+const BLOCKED=/attention required|just a moment|access denied|are you a robot|verify you are human|security check|page not found|^\s*40[34]\b/i;
+const mdWords=t=>(t.replace(/!?\[([^\]]*)\]\([^)]*\)/g,"$1").match(/\p{L}[\p{L}'’-]*/gu)||[]).length;
+async function readWeb(url){
+  const ac=new AbortController(),t=setTimeout(()=>ac.abort(),50000);
+  let d;
+  try{
+    const r=await fetch("https://r.jina.ai/"+url,{signal:ac.signal,headers:{Accept:"application/json","X-Remove-Selector":"nav,footer,aside,form"}});
+    if(!r.ok)throw new Error("the page reader answered "+r.status);
+    d=(await r.json()).data||{};
+  }finally{clearTimeout(t);}
+  const md=tidyWeb(d.content||"",d.title||"");
+  if(mdWords(md)<60||(d.warning&&mdWords(md)<200)||(BLOCKED.test(d.title||"")&&mdWords(md)<200))throw new Error("this site doesn't let readers in. Open it, select all, copy, and save the text here instead");
+  const m=d.metadata||{};
+  return {title:webTitle(d.title||"",url),author:mdCap([].concat(m.author||m["article:author"]||"")[0]).replace(/^https?:.*/,""),site:hostOf(url),url,kind:"",img:[].concat(m["og:image"]||"")[0]||"",md};
+}
+/* "How we built it | Acme Engineering" -> the part before the site's own name */
+function webTitle(t,url){
+  t=t.replace(/\s+/g," ").trim();
+  const m=t.match(/^(.{12,}?)\s+[|·•–—-]\s+([^|]{2,60})$/),h=hostOf(url).split(".").slice(-2)[0]||"";
+  return m&&(/[|]/.test(t)||fold(m[2]).replace(/\W/g,"").includes(h.replace(/\W/g,""))||h.includes(fold(m[2]).replace(/\W/g,"")))?m[1]:t||hostOf(url);
+}
+function tidyWeb(md,title){
+  let b=md.replace(/\r/g,"").replace(/\[\s*(!\[[^\]]*\]\([^)]*\))\s*\]\([^)]*\)/g,"$1").replace(/!\[Image \d+(?::\s*)?([^\]]*)\]/g,"![$1]")
+    .replace(/!\[[^\]]*\]\((?:data:|blob:)[^)]*\)/g,"").replace(/^(!\[[^\]]*\]\([^)\s]+(?: "[^"]*")?\))(?=\S)/gm,"$1\n\n").replace(/^([^\n]+)\n(=|-){4,}$/gm,(m,t,c)=>(c==="="?"# ":"## ")+t).split(/\n{2,}/).map(x=>x.trimEnd()).filter(x=>x.trim());
+  const same=x=>fold(x.replace(/^#+\s*/,"").replace(/[*_\\[\]]|\(http[^)]*\)/g,"")).replace(/\W/g,"")===fold(title.split(/ [|–—-] /)[0]).replace(/\W/g,"");
+  // menus and share rows: mostly link text, few words. Trim them off both ends, not out of the middle
+  const chrome=x=>{if(/^!\[/.test(x)||/^```/.test(x))return false;const all=mdWords(x),linked=mdWords((x.match(/\[[^\]]*\]\([^)]*\)/g)||[]).join(" "));
+    return all===0||(linked/all>.7&&all<60)||/^(share|subscribe|sign in|sign up|log in|menu|home|search|skip to|advertisement|cookie|read more|\d+ (min|minutes) read)\b/i.test(x.replace(/^\W+/,""))&&all<12;};
+  const i=b.findIndex(x=>same(x)&&/^#/.test(x));if(i>=0&&i<12)b=b.slice(i+1);
+  while(b.length&&(chrome(b[0])||same(b[0])))b.shift();
+  while(b.length&&chrome(b[b.length-1])&&!/^!\[/.test(b[b.length-1]))b.pop();
+  // the reader service drops the space in "with **0 lines**"
+  return b.map(x=>/^```/.test(x)?x:x.replace(/^# /,"## ").replace(/([a-z,;])\*\*(?=[\p{L}\d“"])([^*\n]+)\*\*/gu,"$1 **$2**")).join("\n\n");
+}
+/* ---- saving ---- */
+/* pictures come along, so an article is whole on a plane. Most image hosts don't
+   let a page read their files; wsrv.nl fetches those and does */
+async function artPictures(a){
+  const urls=[...new Set([a.img,...[...a.md.matchAll(/!\[[^\]]*\]\((https?:[^)\s]+)/g)].map(m=>m[1])].filter(Boolean))].slice(0,30);
+  a.pics=a.pics||{};let room=5e6;
+  await pool(urls,4,async u=>{
+    if(a.pics[u]||room<=0)return;
+    for(const v of [u,"https://wsrv.nl/?w=1000&output=jpg&url="+encodeURIComponent(u)]){
+      try{const d=await shrinkImage(new Uint8Array(await fetchOk(v,"arrayBuffer")),"",1000,.78);if(d&&d.length<room){room-=d.length;a.pics[u]=d;return;}}catch(e){}
+    }});
+}
+/* save whatever was handed over: a link, text with a link in it, or a long text */
+async function artAdd(raw,at){
+  const u=firstUrl(raw);let a,id;
+  if(!u||(raw.length>1500&&!/^\s*https?:\S+\s*$/.test(raw)&&raw.replace(u,"").length>1500)){
+    if(String(raw).trim().length<200)throw new Error("there's no link in that");
+    const c=splitMarkdownBook(textToMarkdown(raw),"")||{},first=raw.trim().split("\n")[0].slice(0,90);
+    id="article:p"+kHash(raw).slice(0,12);a={title:mdCap(first),author:"",site:"pasted text",url:u||"",kind:"",img:"",md:c.chapters.map(x=>x.md.replace(/^# .*\n+/,"")).join("\n\n")};
+  }else{
+    const url=cleanUrl(u);id=artIdOf(url);
+    const had=arts.find(x=>x.id===id);
+    if(had&&!had.stub){if(artArchived(id))await artArchive(id,false,true);return {a:had,old:true};}
+    if(artBusy.has(id))return {a:null,old:true};
+    const say=msg=>{artBusy.set(id,{url,msg});paintArts();};
+    say("Reading…");
+    try{a=X_POST.test(url)?await readX(url,say):await readWeb(url);}
+    catch(e){
+      artBusy.delete(id);
+      paintArts();throw e;
+    }
+  }
+  a=Object.assign({id,article:true,v:1,at:at||Date.now()},a);a.words=mdWords(a.md);
+  await artKeep(a);
+  return {a};
+}
+async function artKeep(a){
+  artBusy.set(a.id,{url:a.url,msg:"Saving pictures…"});paintArts();
+  await artPictures(a).catch(()=>{});
+  await idbPut(a);artBusy.delete(a.id);
+  await loadLocalBooks();rebuildQuickOpen();artsChanged();
+}
+const artFile=a=>{const {pics,sha,article,...o}=a;return o;};    // pictures stay out of the repo: each device gets its own
+/* bring the repo's articles/ folder and this device together */
+async function artSync(){
+  if(!syncOn()||artSyncing||share||!navigator.onLine||!booted)return;
+  artSyncing=true;artLooked=Date.now();
+  const at=p=>`/repos/${SY.repo}/contents/articles/${p}`,drop=f=>gh("DELETE",at(f.name),{message:"article",sha:f.sha},SY.key).catch(()=>{});
+  try{
+    let dir=[];
+    try{dir=await gh("GET",at("").replace(/\/$/,""),null,SY.key);}catch(e){if(e.status!==404)throw e;}
+    const read=async f=>b64dec((await gh("GET",`/repos/${SY.repo}/git/blobs/${f.sha}`,null,SY.key)).content);
+    const names=new Set(dir.map(f=>f.name));let fresh=0;
+    // links left by the shortcut
+    for(const f of dir.filter(f=>/^in-[\w-]+\.txt$/.test(f.name))){
+      const t=await read(f),stamp=f.name.match(/(\d{4})(\d\d)(\d\d)-?(\d\d)(\d\d)(\d\d)/);
+      const when=stamp?+new Date(+stamp[1],stamp[2]-1,+stamp[3],+stamp[4],+stamp[5],+stamp[6]):Date.now();
+      try{const r=await artAdd(t,when);if(r.a&&!r.old)fresh++;await drop(f);}
+      catch(e){
+        const n=(ui.artTries=ui.artTries||{})[f.name]=(ui.artTries[f.name]||0)+1;
+        if(n>=3){const u=firstUrl(t);delete ui.artTries[f.name];
+          if(u){const url=cleanUrl(u);await artKeep({id:artIdOf(url),article:true,v:1,stub:true,at:when,url,title:webTitle("",url)+" — couldn't be read",author:"",site:hostOf(url),kind:"link",img:"",words:20,md:`This page couldn't be turned into an article: ${mdPlain(String(e.message||e))}.\n\n[Open it in the browser](${url})`});}
+          await drop(f);}
+        store.set("ui",ui);
+      }
+    }
+    // articles other devices read
+    let got=0;
+    for(const f of dir.filter(f=>/^[xwp]\w+\.json$/.test(f.name))){
+      const id="article:"+f.name.slice(0,-5),mine=arts.find(a=>a.id===id);
+      if(mine&&mine.sha===f.sha)continue;
+      const a=Object.assign(JSON.parse(await read(f)),{id,article:true,sha:f.sha});
+      if(mine)a.pics=mine.pics;else fresh++;
+      await idbPut(a);got++;artBusy.delete(id);
+    }
+    // deleted on another device
+    const gone=arts.filter(a=>a.sha&&!names.has(a.id.slice(8)+".json")&&!(cur>=0&&CHAPTERS[cur].id===a.id));
+    for(const a of gone){await idbDelete(a.id);got++;}
+    if(got){await loadLocalBooks();rebuildQuickOpen();artsChanged();}
+    // read on this device only, so far
+    for(const a of arts.filter(a=>!a.sha)){
+      const name=a.id.slice(8)+".json";
+      try{const r=await gh("PUT",at(name),{message:"article",content:b64enc(JSON.stringify(artFile(a)))},SY.key);a.sha=r.content.sha;await idbPut(a);}
+      catch(e){if(e.status!==409&&e.status!==422)throw e;} // another device was first: taken over next time
+    }
+    for(const a of arts.filter(a=>!a.pics)){await artPictures(a).catch(()=>{});await idbPut(a);await loadLocalBooks();artsChanged();}
+    if(fresh&&cur<0&&!/^#b\/articles/.test(curHash()))toast(`${fresh} new article${fresh>1?"s":""} in your library`,"Read",()=>nav("#b/"+ART_BOOK),6000);
+  }catch(e){console.warn("articles",e);}
+  artSyncing=false;paintArts();
+}
+/* order: to read, newest first; then the archive */
+function artOrder(){return arts.slice().sort((a,b)=>artArchived(a.id)-artArchived(b.id)||b.at-a.at);}
+function mountArticles(){
+  const b={id:ART_BOOK,title:"Articles",author:"",description:"",articles:true,chapters:[]};
+  artOrder().forEach((a,n)=>{
+    b.chapters.push(CHAPTERS.length);
+    let md=a.md;for(const u in a.pics||{})md=md.split(`](${u}`).join(`](${a.pics[u]}`);
+    CHAPTERS.push({id:a.id,file:"",book:ART_BOOK,part:"",num:n+1,title:a.title,md:`# ${mdPlain(a.title)}\n\n${md}`,words:a.words||mdWords(a.md),local:true,art:a});
+    delete htmlCache[a.id];
+  });
+  ART_SECTION.books=[b];LIB.push(ART_SECTION);
+}
+function artsChanged(){
+  if(!home.classList.contains("hidden")&&!(document.activeElement&&/INPUT/.test(document.activeElement.tagName))){const y=scrollY;renderHome();scrollTo(0,y);}
+  paintArts();
+}
+async function artArchive(id,on,quiet){
+  setArchived(id,on);
+  await loadLocalBooks();artsChanged();
+  if(!quiet)toast(on?"Archived":"Back in your reading list","Undo",()=>artArchive(id,!on,true),5000);
+}
+async function artDelete(a){
+  if(!await confirmSheet(`Delete “${a.title.slice(0,80)}”?`,"Delete"))return;
+  try{
+    if(a.sha&&syncOn())await gh("DELETE",`/repos/${SY.repo}/contents/articles/${a.id.slice(8)}.json`,{message:"article",sha:a.sha},SY.key).catch(e=>{if(e.status!==404)throw e;});
+    await idbDelete(a.id);setArchived(a.id,false);await loadLocalBooks();rebuildQuickOpen();artsChanged();toast("Deleted");
+  }catch(e){toast("Couldn't delete it everywhere: "+String(e.message||e).slice(0,90));}
+}
+/* save from inside the app: the link on the clipboard, or one typed in */
+async function artSaveUi(given){
+  let t=given||"";
+  if(!t){
+    try{const c=await navigator.clipboard.readText();if(firstUrl(c)&&c.length<600)t=c;}catch(e){}
+    const known=t&&arts.some(a=>a.id===artIdOf(cleanUrl(firstUrl(t))));
+    const r=await sheet({title:"Save an article",value:known?"":t,placeholder:"Paste a link — X, a blog, a newsletter… — or a whole text",ok:"Save",
+      hint:"Threads and long X articles are saved whole. If a site doesn't let readers in, paste the text itself."});
+    if(!r||!r.value)return;t=r.value;
+  }
+  try{
+    const r=await artAdd(t);
+    if(r.a)toast(r.old?"You already have this one":`Saved: ${r.a.title.slice(0,70)}`,"Read",()=>nav("#c/"+encodeURIComponent(r.a.id)),6000);
+    artSync();
+  }catch(e){toast(navigator.onLine?`Couldn't save it: ${String(e.message||e).slice(0,110)}`:"You're offline — save it again when you're back",null,null,7000);}
+}
+const artFrom=a=>/^@/.test(a.site)?`𝕏 ${a.site}${a.kind&&a.kind!=="post"?" · "+a.kind:""}`:a.site+(a.author&&a.author.length<40?" · "+a.author:"");
+const artThumb=a=>(a.pics||{})[a.img]||Object.values(a.pics||{})[0]||"";
+function artCard(a){
+  const p=chPct(a.id),th=artThumb(a),arch=artArchived(a.id);
+  return `<div class="acard" data-art="${esc(a.id)}"><button class="aopen" data-aopen="1"><small>${esc(artFrom(a))}</small><b>${esc(a.title)}</b>
+    <span>${artMins(a.words)} min${p>=.95?" · read":p>.02?` · ${Math.round(p*100)}% read`:""} · ${agoText(a.at)}</span>${p>.02&&p<.95?`<i class="abar"><i style="width:${Math.round(p*100)}%"></i></i>`:""}</button>
+    ${th?`<img src="${esc(th)}" alt="" data-aopen="1">`:""}
+    <div class="aacts"><button data-aarch="1" aria-label="${arch?"Back to reading list":"Archive"}" title="${arch?"Back to reading list":"Done — archive"}">${arch?"↩":"✓"}</button><button data-amore="1" aria-label="More">⋯</button></div></div>`;
+}
+const ART_FILTERS=[["all","To read",a=>!artArchived(a.id)],["x","𝕏",a=>!artArchived(a.id)&&/^@/.test(a.site)],["web","Web",a=>!artArchived(a.id)&&!/^@/.test(a.site)],
+  ["quick","Under 5 min",a=>!artArchived(a.id)&&artMins(a.words)<=5],["archive","Archive",a=>artArchived(a.id)]];
+function renderArticles(){
+  toc.innerHTML=`<div class="page-head"><div><h1>Articles</h1><p class="sub" id="artSub"></p></div>
+      <div class="acts"><button class="icon-btn" id="artHow" title="How to save from any app" aria-label="How to save">?</button><button class="icon-btn" id="artPlus" title="Save a link" aria-label="Save a link" style="color:var(--accent)">＋</button></div></div>
+    <div id="artOut"></div>`;
+  $("artPlus").addEventListener("click",()=>artSaveUi());
+  $("artHow").addEventListener("click",artHow);
+  const out=$("artOut");
+  out.addEventListener("click",e=>{
+    const f=e.target.closest("[data-af]"),k=e.target.closest("[data-art]"),act=e.target.closest("[data-ado]");
+    if(f){artFilter=f.dataset.af;artMax=40;paintArts();return;}
+    if(act){({save:()=>artSaveUi(),how:artHow,more:()=>{artMax+=40;paintArts();},listen:()=>{
+      const l=artShown().find(a=>chPct(a.id)<.95)||artShown()[0];if(!l)return;
+      if(ttsUsesAudio())audioHold();else ttsUnlock();pendingListen=true;nav("#c/"+encodeURIComponent(l.id));}})[act.dataset.ado]();return;}
+    if(!k||k.dataset.swiped)return;
+    const a=arts.find(x=>x.id===k.dataset.art);if(!a)return;
+    if(e.target.closest("[data-aarch]"))artArchive(a.id,!artArchived(a.id));
+    else if(e.target.closest("[data-amore]"))artMenu(a);
+    else if(e.target.closest("[data-aopen]"))nav("#c/"+encodeURIComponent(a.id));
+  });
+  // swipe a card left: done with it
+  let sw=null;
+  out.addEventListener("touchstart",e=>{const k=e.target.closest(".acard");sw=k&&e.touches[0].clientX>28?{k,x:e.touches[0].clientX,y:e.touches[0].clientY,on:null}:null;},{passive:true});
+  out.addEventListener("touchmove",e=>{if(!sw)return;const dx=e.touches[0].clientX-sw.x,dy=e.touches[0].clientY-sw.y;
+    if(sw.on===null){if(Math.abs(dx)<10&&Math.abs(dy)<10)return;sw.on=dx<0&&Math.abs(dx)>Math.abs(dy)*1.3;}
+    if(!sw.on){sw=null;return;}
+    sw.dx=Math.min(0,dx);sw.k.style.transition="none";sw.k.style.transform=`translateX(${sw.dx}px)`;sw.k.style.opacity=String(1-Math.min(.6,-sw.dx/300));},{passive:true});
+  const end=()=>{if(!sw||!sw.on){sw=null;return;}const {k,dx}=sw;sw=null;k.dataset.swiped=1;setTimeout(()=>delete k.dataset.swiped,350);k.style.transition="transform .2s, opacity .2s";
+    if(dx<-90){k.style.transform="translateX(-110%)";k.style.opacity="0";setTimeout(()=>artArchive(k.dataset.art,!artArchived(k.dataset.art)),190);}else{k.style.transform="";k.style.opacity="";}};
+  out.addEventListener("touchend",end,{passive:true});out.addEventListener("touchcancel",end,{passive:true});
+  paintArts();artSync();
+}
+function artShown(){const f=(ART_FILTERS.find(x=>x[0]===artFilter)||ART_FILTERS[0])[2];return artOrder().filter(f);}
+function paintArts(){
+  const out=$("artOut");if(!out||toc.classList.contains("hidden"))return;
+  const todo=arts.filter(ART_FILTERS[0][2]),list=artShown(),left=todo.reduce((n,a)=>n+a.words*(1-chPct(a.id)),0);
+  $("artSub").textContent=todo.length?`${todo.length} to read · ${left/230>=60?(left/230/60).toFixed(1)+" h":artMins(left)+" min"}`:"Your reading list";
+  const busy=[...artBusy.values()].map(b=>`<div class="acard"><div class="aopen"><small>${esc(hostOf(b.url))}</small><b style="font-weight:500">${esc(b.url.replace(/^https?:\/\/(www\.)?/,"").slice(0,90))}</b><span><i class="spin"></i>${esc(b.msg)}</span></div></div>`).join("");
+  out.innerHTML=(arts.length?`<div class="chips">${ART_FILTERS.map(([k,l,f])=>`<button data-af="${k}" class="${artFilter===k?"on":""}">${l} <span style="opacity:.7">${arts.filter(f).length}</span></button>`).join("")}</div>`:"")
+    +(list.length>1&&artFilter!=="archive"?`<button class="secondary" data-ado="listen" style="margin-bottom:14px">🎧 Listen to all, one after the other</button>`:"")
+    +busy+(list.length?list.slice(0,artMax).map(artCard).join("")+(list.length>artMax?`<button class="secondary" data-ado="more">Show more</button>`:"")
+      :busy?"":`<div class="nb-empty"><b>${arts.length?"Nothing here":"No articles yet"}</b>${arts.length?"Try another filter.":"Found something good on X or anywhere else? Share it to your library and read it here, without the noise, also offline."}<br><br>${arts.length?"":`<button class="primary" data-ado="save">＋ Save a link</button><button class="secondary" data-ado="how">Save from X and other apps</button>`}</div>`);
+}
+function artMenu(a){
+  const i=chapterIndex(a.id),arch=artArchived(a.id);
+  actionMenu(a.title.slice(0,90),[
+    {icon:"🎧",label:"Listen",fn:()=>{if(ttsUsesAudio())audioHold();else ttsUnlock();pendingListen=true;nav("#c/"+encodeURIComponent(a.id));}},
+    {icon:"🎙",label:"Have the Mac read it",sub:"A recording in Buddy's voice, kept here",fn:()=>narrAsk({id:ART_BOOK,title:a.title,chapters:[i]})},
+    ...(a.url?[{icon:"↗",label:"Open the original",sub:hostOf(a.url),fn:()=>window.open(a.url,"_blank","noopener")}]:[]),
+    ...(a.stub&&a.url?[{icon:"↻",label:"Try to read it again",fn:()=>artSaveUi(a.url)}]:[]),
+    {icon:arch?"↩":"✓",label:arch?"Back to the reading list":"Archive",fn:()=>artArchive(a.id,!arch)},
+    {icon:"🗑",label:"Delete",sub:"On all your devices",fn:()=>artDelete(a)}]);
+}
+/* the line under an article's title */
+function artByline(c){
+  const a=c.art;if(!a)return "";
+  return `<p class="art-by">${esc(artFrom(a))} · ${artMins(c.words)} min · saved ${esc(new Date(a.at).toLocaleDateString(undefined,{day:"numeric",month:"short"}))}${a.url?` · <a href="${esc(safeUrl(a.url))}" target="_blank" rel="noopener">original</a>`:""}</p>`;
+}
+async function artHow(){
+  const keyed=syncOn(),can=!!navigator.share;
+  const r=await sheet({title:"Save from X and other apps",noInput:true,ok:!keyed?"Set up sync":can&&IS_IOS?"Connect the shortcut":"Got it",hint:IS_IOS||!IS_MOBILE?
+    `<b>Once, on your iPhone</b><br>1. Open <b>Files › iCloud Drive › Lifelog Shortcuts</b>, tap <b>Save to Library</b> and add it.<br>2. ${keyed?"Tap <b>Connect the shortcut</b> below and pick <b>Save to Library</b>.":"Turn on sync here: that is how the link reaches this app."}<br><br><b>Then, any time</b><br>In X: <b>Share › Share via… › Save to Library</b>. In Safari and everywhere else: <b>Share › Save to Library</b>. It is here the next time you open the app.${IS_MOBILE?"":`<br><br><b>On this computer</b>, drag this to your bookmarks bar: <a href="javascript:void(open('${location.origin+location.pathname}#save='+encodeURIComponent(location.href)))">＋ Library</a>`}`
+    :`Share any page or post to <b>Library</b> from its share menu (install this app first: browser menu › Install). It opens here and is saved.`});
+  if(!r)return;
+  if(!keyed){await syncSetup();return;}
+  // the shortcut gets its own copy of the key through the share sheet, so it can save without the Mac
+  if(can&&IS_IOS)navigator.share({text:"library-key:"+SY.key}).then(()=>toast("Now share any post to Save to Library"),()=>{});
+}
+setInterval(()=>{
+  if(document.visibilityState!=="visible"||!syncOn()||share)return;
+  const open=curHash()==="#b/"+ART_BOOK;
+  if(Date.now()-artLooked>(open?15000:240000))artSync();
+},3000);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&Date.now()-artLooked>15000)artSync();});
 
 /* ================= boot ================= */
 window.addEventListener("hashchange",()=>onHashChange());

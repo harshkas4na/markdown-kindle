@@ -12,6 +12,10 @@ There is no server and no open port. Phone and Mac meet in the private GitHub re
                           The branch is one commit that is replaced each time, so the repo
                           doesn't grow; removing a book on the phone lets its audio go.
 
+It also carries links saved with the "Save to Library" iPhone shortcut
+(tools/save-shortcut.py) from the shortcut's iCloud folder to articles/ in the same repo,
+for when the phone could not send them itself. The reader turns them into articles.
+
 Every spoken line is kept in ~/Library/Caches/library-narrator until its chapter is done, so
 a pause, a restart or a closed lid costs nothing.
 
@@ -32,6 +36,7 @@ WORK = os.path.expanduser("~/Library/Caches/library-narrator")
 LABEL = "me.harshkasana.library-narrator"
 PLIST = os.path.expanduser(f"~/Library/LaunchAgents/{LABEL}.plist")
 ANE = os.path.expanduser("~/PROJECTS/PERSONAL-PROJECTS/screen-tutor/stt/.build/release/ane")   # Buddy's voice
+SHARED = os.path.expanduser("~/Library/Mobile Documents/iCloud~is~workflow~my~workflows/Documents/library")
 POLL, PUSH_EVERY, HEARTBEAT = 8, 12, 240      # seconds
 LOW_BATTERY = 25
 
@@ -256,6 +261,27 @@ class Agent:
             self.paused, self.etag, self.dirty = paused, etag, True
             self.save()
 
+    def forward_links(self):
+        """Links the shortcut left in iCloud -> articles/in-<stamp>.txt, then off iCloud."""
+        for name in sorted(os.listdir(SHARED)) if os.path.isdir(SHARED) else []:
+            m = re.fullmatch(r"(\d{8}-\d{6})\.txt", name)      # not key.txt, not iCloud's placeholders
+            path = os.path.join(SHARED, name)
+            if not m or os.path.getsize(path) > 500_000:
+                continue
+            with open(path, "rb") as fh:
+                data = fh.read()
+            if not data.strip():
+                if time.time() - os.path.getmtime(path) > 600:
+                    os.unlink(path)
+                continue                                        # iCloud can show the name before the text
+            try:
+                self.gh.call("PUT", f"/contents/articles/in-{m.group(1)}.txt", {"message": "article", "content": base64.b64encode(data).decode()})
+                log("forwarded a saved link")
+            except urllib.error.HTTPError as e:
+                if e.code != 422:                               # 422: the phone had sent it already
+                    raise
+            os.unlink(path)
+
     # -- what the phone sees
     def status(self):
         with self.lock:
@@ -294,6 +320,7 @@ class Agent:
         while True:
             try:
                 self.pull()
+                self.forward_links()
                 age = time.time() - self.pushed
                 if (self.dirty and age > PUSH_EVERY) or age > HEARTBEAT:
                     self.dirty = False

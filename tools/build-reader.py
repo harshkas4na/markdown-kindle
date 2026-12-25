@@ -52,7 +52,7 @@ VERSION_OUT = os.path.join(ROOT, "version.json")
 # Bump this when the service worker's *logic* changes so old workers' caches are
 # discarded. Content updates do not need a bump: the worker re-validates the
 # page on every visit and tells the open page when a newer build has landed.
-OFFLINE_CACHE = "library-offline-v9"
+OFFLINE_CACHE = "library-offline-v10"
 # Studio audio has its own cache, so bumping the one above never throws away
 # audiobooks someone saved for a flight. Leave this name alone.
 AUDIO_CACHE = "library-audio-v1"
@@ -161,6 +161,9 @@ async function handleShare(req) {
     }
     // an article shared as text (a link alone has nothing to read in it)
     const text = String(form.get("text") || "");
+    // a link: the page saves it as an article
+    const link = [form.get("title"), text, form.get("url")].filter(Boolean).join(" ");
+    if (!n && text.length < 1500 && /https?:\\/\\//.test(link)) return Response.redirect("./#save=" + encodeURIComponent(link), 303);
     if (!n && text.length > 200) {
       const name = String(form.get("title") || text.trim().split("\\n")[0]).slice(0, 70) + ".txt";
       await inbox.put("./shared/" + Date.now(), new Response(text, {headers: {"X-File-Name": encodeURIComponent(name)}}));
